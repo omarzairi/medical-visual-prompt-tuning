@@ -1,0 +1,6 @@
+# Smallest thing that works: frozen ViT-B/16 + one trained head on HAM10000.
+# Kaggle: --set data_root.ham10000=/kaggle/input/skin-cancer-mnist-ham10000
+base: base.yaml
+method: linear_probe
+tasks: [ham10000]
+epochs: 10

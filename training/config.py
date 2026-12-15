@@ -1,0 +1,93 @@
+"""Experiment configuration: one flat YAML file per run, with inheritance and command-line overrides.
+
+    # configs/my_run.yaml
+    base: base.yaml          # optional: load this file first (path relative to this YAML)
+    method: vpt_deep
+    n_prompts: 50
+
+    python -m training.train --config configs/my_run.yaml --set lr=5e-3 data_root.ham10000=/kaggle/input/x
+
+Unknown keys are errors, so a typo never silently falls back to a default.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+from typing import Sequence
+
+import yaml
+
+from data.common import TASKS
+from models import METHODS
+from models.vit_backbone import DEFAULT_BACKBONE
+
+
+@dataclass
+class Config:
+    method: str = "linear_probe"
+    tasks: list[str] = field(default_factory=lambda: ["ham10000"])
+    data_root: dict[str, str] = field(default_factory=lambda: {t: f"data/raw/{t}" for t in TASKS})
+    splits_dir: str | None = "data/splits"      # uses <splits_dir>/<task>_split.csv when it exists
+    backbone: str = DEFAULT_BACKBONE
+    pretrained: bool = True
+    image_size: int = 224
+    n_prompts: int = 10
+    epochs: int = 20
+    batch_size: int = 64
+    lr: float = 1e-3
+    weight_decay: float = 1e-4
+    num_workers: int = 2
+    amp: bool = True                            # mixed precision, only used on CUDA
+    seed: int = 42
+    max_steps_per_epoch: int | None = None      # batches per task per epoch (None: shortest loader)
+    output_dir: str = "runs"
+    run_name: str | None = None                 # default: <method>_<tasks>
+    wandb: bool = False
+    wandb_project: str = "medical-visual-prompt-tuning"
+
+
+FIELDS = {f.name for f in fields(Config)}
+
+
+def _merge(values: dict, key: str, value) -> None:
+    head, _, sub = key.partition(".")
+    if head not in FIELDS:
+        raise KeyError(f"unknown config key {head!r}; valid keys: {', '.join(sorted(FIELDS))}")
+    if sub:
+        if head != "data_root":
+            raise KeyError(f"only data_root accepts a dotted key, got {key!r}")
+        values.setdefault("data_root", {})[sub] = value
+    elif head == "data_root":
+        values.setdefault("data_root", {}).update(value or {})
+    else:
+        values[head] = value
+
+
+def _read_yaml(path: Path) -> dict:
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    base = raw.pop("base", None)
+    values = _read_yaml(path.parent / base) if base else {}
+    for key, value in raw.items():
+        _merge(values, key, value)
+    return values
+
+
+def load_config(path: str | Path, overrides: Sequence[str] = ()) -> Config:
+    values = _read_yaml(Path(path))
+    for item in overrides:
+        key, sep, raw = item.partition("=")
+        if not sep:
+            raise ValueError(f"override must look like key=value, got {item!r}")
+        _merge(values, key.strip(), yaml.safe_load(raw))
+    data_root = Config().data_root | {k: str(v) for k, v in values.pop("data_root", {}).items()}
+    for name in ("lr", "weight_decay"):  # YAML reads "1e-3" (no dot) as a string
+        if name in values:
+            values[name] = float(values[name])
+    cfg = Config(**values, data_root=data_root)
+    for task in [*cfg.tasks, *cfg.data_root]:
+        if task not in TASKS:
+            raise KeyError(f"unknown task {task!r}; valid tasks: {', '.join(TASKS)}")
+    if cfg.method not in METHODS:
+        raise KeyError(f"unknown method {cfg.method!r}; valid methods: {', '.join(METHODS)}")
+    return cfg

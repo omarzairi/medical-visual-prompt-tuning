@@ -1,0 +1,51 @@
+import pytest
+
+from training.config import Config, load_config
+
+HAM_LP = "configs/ham10000_linear_probe.yaml"
+
+
+def test_base_inheritance():
+    cfg = load_config(HAM_LP)
+    assert isinstance(cfg, Config)
+    assert cfg.method == "linear_probe" and cfg.tasks == ["ham10000"]
+    assert cfg.lr == 1e-3 and cfg.seed == 42
+
+
+def test_overrides_are_typed():
+    cfg = load_config(HAM_LP, ["lr=0.01", "amp=false", "epochs=3", "data_root.ham10000=/kaggle/input/x"])
+    assert cfg.lr == 0.01 and cfg.amp is False and cfg.epochs == 3
+    assert cfg.data_root["ham10000"] == "/kaggle/input/x"
+    assert cfg.data_root["brats2020"] == "data/raw/brats2020"
+
+
+def test_typo_key_in_yaml_fails_loudly(tmp_path):
+    path = tmp_path / "bad.yaml"
+    path.write_text("method: vpt_deep\nn_prompt: 5\n")
+    with pytest.raises(KeyError, match="n_prompts"):
+        load_config(path)
+
+
+def test_typo_override_fails_loudly():
+    with pytest.raises(KeyError, match="lr"):
+        load_config("configs/base.yaml", ["lrr=1"])
+
+
+def test_unknown_task_fails_loudly():
+    with pytest.raises(KeyError, match="ham10000"):
+        load_config("configs/base.yaml", ["tasks=[skin]"])
+
+
+def test_override_without_equals_fails():
+    with pytest.raises(ValueError):
+        load_config("configs/base.yaml", ["lr"])
+
+
+def test_multitask_template_lists_all_tasks():
+    cfg = load_config("configs/vpt_deep_multitask.yaml")
+    assert cfg.method == "vpt_deep" and cfg.tasks == ["chestxray14", "brats2020", "ham10000"]
+
+
+def test_scientific_notation_override_is_a_float():
+    cfg = load_config(HAM_LP, ["lr=1e-3", "weight_decay=5e-2", "epochs=3"])
+    assert cfg.lr == 0.001 and isinstance(cfg.lr, float) and cfg.weight_decay == 0.05

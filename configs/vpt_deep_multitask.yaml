@@ -1,0 +1,7 @@
+# The proposed model: one frozen ViT, VPT-Deep prompts + one head per task, trained on the 3 tasks
+# with round-robin batches. Runs once the ChestX-ray14 and BraTS2020 loaders exist.
+base: base.yaml
+method: vpt_deep
+tasks: [chestxray14, brats2020, ham10000]
+n_prompts: 10
+epochs: 30
