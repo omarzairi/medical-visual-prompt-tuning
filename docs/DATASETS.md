@@ -1,0 +1,119 @@
+# Datasets
+
+The project uses three public medical imaging datasets, one per task. **No image is ever committed to
+this repository**: the files are far too large for git (ChestX-ray14 alone is about 45 GB) and each
+dataset has its own terms of use. You either attach them to a Kaggle notebook (recommended) or
+download them with the script in `data/download_datasets.py`.
+
+| | ChestX-ray14 | BraTS2020 | HAM10000 |
+|---|---|---|---|
+| **Task id / name** | `0` · `chestxray14` | `1` · `brats2020` | `2` · `ham10000` |
+| **Modality** | Frontal chest X-ray | Brain MRI (T1, T1ce, T2, FLAIR) | Dermoscopy photograph |
+| **Our task** | 14 pathologies, **multi-label** | 4-class slice classification | 7-class classification |
+| **Size** | 112,120 images · 30,805 patients · ~45 GB | 369 training patients (3D NIfTI) | 10,015 images · 7,470 lesions |
+| **Kaggle slug** | `nih-chest-xrays/data` (5% sample: `nih-chest-xrays/sample`) | `awsaf49/brats20-dataset-training-validation` | `kmader/skin-cancer-mnist-ham10000` |
+| **Official source** | [NIH Clinical Center](https://nihcc.app.box.com/v/ChestXray-NIHCC) | [UPenn CBICA — BraTS 2020](https://www.med.upenn.edu/cbica/brats2020/data.html) | [Harvard Dataverse](https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/DBW86T) |
+| **Terms** | No restrictions on use; attribution required (cite Wang et al. 2017, link the NIH site) | Research use; cite the BraTS papers listed on the data page | CC BY-NC 4.0 (non-commercial, attribution) |
+| **Split by** | patient (`Patient ID`) | patient | lesion (`lesion_id`) |
+| **Main metric** | mean AUC over the 14 labels | macro-F1, balanced accuracy | macro-F1, balanced accuracy |
+| **Loader** | `data/chestxray_loader.py` 🔲 | `data/brats_loader.py` 🔲 | `data/ham10000_loader.py` ✅ |
+
+✅ implemented · 🔲 to build (the stub's docstring says exactly what to do)
+
+---
+
+## Option A — Kaggle notebooks (recommended, no download)
+
+1. Create a Kaggle account and **verify your phone number** (required for GPU and internet).
+2. Open [`notebooks/00_kaggle_quickstart.ipynb`](../notebooks/00_kaggle_quickstart.ipynb) with the
+   "Open in Kaggle" badge in the README, or create a new notebook.
+3. In the right panel: **Add Input** → search the slug → add it. Datasets appear under
+   `/kaggle/input/<dataset-name>/`.
+4. **Settings** → Accelerator **GPU (P100 or T4×2)**, Internet **on**.
+5. Point the config at the input folder with an override:
+
+```bash
+python -m training.train --config configs/ham10000_linear_probe.yaml \
+    --set data_root.ham10000=/kaggle/input/skin-cancer-mnist-ham10000
+```
+
+Kaggle gives every account about 30 GPU-hours per week and stops sessions after 12 hours: save
+checkpoints (the training loop already does) and start on subsets.
+
+## Option B — local download (Kaggle API)
+
+1. On kaggle.com → **Settings → API → Create New Token**. This downloads `kaggle.json`.
+2. Put it in `~/.kaggle/kaggle.json` (Windows: `C:\Users\<you>\.kaggle\kaggle.json`).
+   **Never commit it** (it is in `.gitignore`).
+3. Download:
+
+```bash
+python -m data.download_datasets --dataset ham10000            # ~10k skin images
+python -m data.download_datasets --dataset chestxray14 --sample # 5% sample (~5.6k X-rays) to start
+python -m data.download_datasets --dataset brats2020
+python -m data.download_datasets --dataset all --dry-run        # print the commands only
+```
+
+Files land in `data/raw/<dataset>/` (git-ignored).
+
+---
+
+## Per-dataset notes
+
+### ChestX-ray14 (NIH)
+
+- **Labels** (multi-label, an image can have several, or none = "No Finding"):
+  Atelectasis, Cardiomegaly, Effusion, Infiltration, Mass, Nodule, Pneumonia, Pneumothorax,
+  Consolidation, Edema, Emphysema, Fibrosis, Pleural_Thickening, Hernia.
+  The target is a 14-dim float vector; loss is `BCEWithLogitsLoss`.
+- **Split by patient.** The dataset ships `train_val_list.txt` and `test_list.txt`, which are
+  already patient-disjoint: use them, then split `train_val` by `Patient ID` for validation.
+- Images are 1024 × 1024 grayscale: convert to RGB (3 identical channels) and resize to 224 once,
+  then save the resized copies (`data/processed/`) — every later run gets much faster.
+- Start with the Kaggle 5% sample, then a 20–30k image subset; full fine-tuning on all 112k images
+  is out of reach of the free GPU quota.
+
+### BraTS2020 (brain tumours)
+
+- The data is **3D segmentation** (one NIfTI file per modality + a mask per patient). We turn it into
+  **2D axial slice classification**:
+  - input: stack FLAIR / T1ce / T2 of one slice as the 3 channels;
+  - label: the tumour region covering the most pixels in that slice's mask —
+    `0` no tumour · `1` necrotic / non-enhancing core (mask label 1) · `2` edema (mask label 2) ·
+    `3` enhancing tumour (mask label 4).
+  - **Confirm this 4-class definition with the teacher** before training at scale.
+- **Keep the masks**: they make the interpretability score possible (how much of the attention map
+  falls inside the tumour).
+- Drop the top and bottom slices with no brain, and balance tumour vs. no-tumour slices.
+- Split by patient, never by slice. Read volumes with `nibabel`.
+
+### HAM10000 (skin lesions)
+
+- **Classes** (`dx` column): `akiec` actinic keratoses · `bcc` basal cell carcinoma ·
+  `bkl` benign keratosis · `df` dermatofibroma · `mel` melanoma · `nv` melanocytic nevi ·
+  `vasc` vascular lesions.
+- **Heavily imbalanced**: `nv` is ~67% of the images. A model that always says "nevus" gets 67%
+  accuracy, so always report **macro-F1 and balanced accuracy**. The loader computes class weights
+  from the training split.
+- Several images show the same lesion: **split by `lesion_id`** (the loader does this).
+- The Kaggle copy contains the images twice (`HAM10000_images_part_*` and `ham10000_images_part_*`);
+  the loader reads rows from the metadata CSV, so duplicates are harmless.
+- Freeze the split once: `python -m data.ham10000_loader --root data/raw/ham10000` writes
+  `data/splits/ham10000_split.csv`; commit that CSV so everyone uses the same split.
+
+---
+
+## Shared rules
+
+- Every dataset returns `(image: FloatTensor[3, 224, 224], label, task_id)`.
+- Normalise with the backbone's own mean/std (`timm.data.resolve_model_data_config`), which the
+  training script does for you.
+- Splits are saved as CSV files in `data/splits/` and committed, with the seed used.
+
+## Citations
+
+- Wang et al., *ChestX-ray8: Hospital-scale Chest X-ray Database and Benchmarks*, CVPR 2017.
+- Menze et al., *The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS)*, IEEE TMI 2015;
+  Bakas et al., *Advancing The Cancer Genome Atlas glioma MRI collections*, Scientific Data 2017;
+  Bakas et al., *Identifying the Best Machine Learning Algorithms for Brain Tumor Segmentation*, arXiv 2018.
+- Tschandl et al., *The HAM10000 dataset*, Scientific Data 2018.
