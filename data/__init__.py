@@ -17,4 +17,8 @@ def build_dataset(task: str, root: Path, split: str, transform: Callable | None,
     if name == "ham10000":
         from data.ham10000_loader import build_ham10000
         return build_ham10000(Path(root), split, transform, seed=seed, split_csv=split_csv)
-    raise NotImplementedError(f"no loader registered for {name!r}")
+    if name == "chestxray14":
+        from data.chestxray_loader import ChestXray14Dataset
+        return ChestXray14Dataset(Path(root), split, transform, split_csv=split_csv)
+    from data.brats_loader import BraTS2020SliceDataset
+    return BraTS2020SliceDataset(Path(root), split, transform, split_csv=split_csv)
