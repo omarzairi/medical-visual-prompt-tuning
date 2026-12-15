@@ -46,3 +46,8 @@ def test_e2e_vpt_deep_cpu(fake_ham_root, tmp_path):
 def test_wrapper_rejects_wrong_method():
     with pytest.raises(ValueError, match="adapter"):
         train_adapter.main(["--config", HAM_LP])
+
+
+def test_repeated_set_flags_are_all_kept():
+    args = train.parse_args(["--config", HAM_LP, "--set", "epochs=1", "--set", "lr=0.1", "seed=3"])
+    assert args.set == ["epochs=1", "lr=0.1", "seed=3"]

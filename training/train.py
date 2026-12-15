@@ -31,7 +31,7 @@ from training.tracker import Tracker
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train one method on one or more tasks.")
     parser.add_argument("--config", required=True, help="YAML file in configs/")
-    parser.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="override config keys")
+    parser.add_argument("--set", nargs="*", action="extend", default=[], metavar="KEY=VALUE", help="override config keys")
     return parser.parse_args(argv)
 
 
