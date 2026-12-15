@@ -1,7 +1,7 @@
 """The proposed method — Visual Prompt Tuning (Jia et al., ECCV 2022), VPT-Deep variant.
 
 The ViT stays frozen. Each task owns a set of learnable prompt tokens for every block:
-`prompts[task, layer]` has shape (n_prompts, embed_dim). Before block 0 the task's prompts are inserted
+`prompts[task][layer]` has shape (n_prompts, embed_dim). Before block 0 the task's prompts are inserted
 right after the [CLS] token; before every later block the previous prompts are *replaced* by that
 block's fresh prompts (VPT-Deep). Only prompts and task heads are trained (~0.3M of ~86M for 3 tasks).
 
@@ -28,8 +28,11 @@ class VPTDeep(MultiTaskModel):
         super().__init__(backbone, num_classes)
         self.n_prompts = n_prompts
         n_tasks, n_layers, dim = len(num_classes), len(backbone.blocks), backbone.embed_dim
-        self.prompts = nn.Parameter(torch.empty(n_tasks, n_layers, n_prompts, dim))
-        nn.init.uniform_(self.prompts, -init_range, init_range)
+        # One Parameter per task (not one shared tensor): a task absent from the batch gets no gradient
+        # at all, so AdamW's momentum and weight decay leave its prompts untouched.
+        self.prompts = nn.ParameterList(
+            nn.Parameter(torch.empty(n_layers, n_prompts, dim).uniform_(-init_range, init_range))
+            for _ in range(n_tasks))
 
     def features(self, x: torch.Tensor, task_id: int) -> torch.Tensor:
         vit = self.backbone
@@ -40,7 +43,7 @@ class VPTDeep(MultiTaskModel):
         x = vit.norm_pre(x)
         batch = x.shape[0]
         for i, block in enumerate(vit.blocks):
-            prompt = self.prompts[task_id, i].expand(batch, -1, -1)
+            prompt = self.prompts[task_id][i].expand(batch, -1, -1)
             rest = x[:, 1:] if i == 0 else x[:, 1 + self.n_prompts:]  # drop the previous block's prompts
             x = block(torch.cat([x[:, :1], prompt, rest], dim=1))
         x = vit.norm(x)

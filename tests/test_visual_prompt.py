@@ -30,7 +30,7 @@ def test_only_prompts_and_heads_are_trainable(tiny):
 
 def test_prompt_parameter_count(tiny):
     # 3 tasks x 12 blocks x 10 prompt tokens x 192 dims (ViT-Tiny)
-    assert VPTDeep(tiny, n_prompts=10).prompts.numel() == 3 * 12 * 10 * 192
+    assert sum(p.numel() for p in VPTDeep(tiny, n_prompts=10).prompts) == 3 * 12 * 10 * 192
 
 
 def test_tasks_use_different_prompts(tiny):
@@ -49,8 +49,8 @@ def test_output_shapes(tiny):
 def test_prompts_receive_gradients(tiny):
     model = VPTDeep(tiny, n_prompts=4)
     model(torch.randn(2, 3, 32, 32), 2).sum().backward()
-    assert model.prompts.grad[2].abs().sum() > 0
-    assert model.prompts.grad[0].abs().sum() == 0
+    assert model.prompts[2].grad.abs().sum() > 0
+    assert model.prompts[0].grad is None
 
 
 def test_build_model_vpt_deep():
@@ -61,3 +61,15 @@ def test_build_model_vpt_deep():
 def test_vpt_shallow_is_a_team_todo():
     with pytest.raises(NotImplementedError, match="visual_prompt.py"):
         build_model("vpt_shallow", TINY, False, 32, (14, 4, 7), 5)
+
+
+def test_training_step_leaves_other_tasks_prompts_unchanged(tiny):
+    """AdamW momentum / weight decay must not move the prompts of a task that is not in the batch."""
+    model = VPTDeep(tiny, n_prompts=2)
+    before = model.prompts[2].detach().clone()
+    optimizer = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=1e-2, weight_decay=0.1)
+    for _ in range(2):
+        optimizer.zero_grad()
+        model(torch.randn(2, 3, 32, 32), 0).sum().backward()
+        optimizer.step()
+    torch.testing.assert_close(model.prompts[2].detach(), before)
