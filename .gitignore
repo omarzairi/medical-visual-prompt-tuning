@@ -1,0 +1,34 @@
+# --- Private / local-only (never commit) ---
+CLAUDE.md
+.claude/
+.superpowers/
+docs/superpowers/
+*starter_guide*
+.env
+.env.*
+kaggle.json
+
+# --- Data and experiment outputs ---
+data/raw/
+data/processed/
+runs/
+wandb/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+
+# --- Python ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
