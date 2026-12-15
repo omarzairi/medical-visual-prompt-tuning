@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="470" viewBox="0 0 1000 470" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>The four ways to adapt the same ViT-B/16 backbone, compared in this project</title>
+  <rect width="1000" height="470" rx="20" fill="#ffffff"/>
+  <text x="500" y="38" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">Four ways to adapt the same pretrained ViT-B/16</text>
+
+  <!-- shared styles via groups; each card: x0 + 0..220 -->
+
+  <!-- Card 1: full fine-tuning -->
+  <g transform="translate(30 60)">
+    <rect width="220" height="360" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="110" y="30" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">Full fine-tuning</text>
+    <text x="110" y="50" font-size="12" fill="#64748b" text-anchor="middle">baseline 1</text>
+    <rect x="50" y="66" width="120" height="26" rx="6" fill="#bbf7d0" stroke="#16a34a" stroke-width="1.5"/>
+    <text x="110" y="84" font-size="12" fill="#14532d" text-anchor="middle">task heads</text>
+    <g fill="#bbf7d0" stroke="#16a34a" stroke-width="1.5">
+      <rect x="50" y="102" width="120" height="20" rx="5"/><rect x="50" y="128" width="120" height="20" rx="5"/>
+      <rect x="50" y="154" width="120" height="20" rx="5"/><rect x="50" y="180" width="120" height="20" rx="5"/>
+      <rect x="50" y="206" width="120" height="20" rx="5"/><rect x="50" y="232" width="120" height="20" rx="5"/>
+      <rect x="50" y="262" width="120" height="22" rx="5"/>
+    </g>
+    <text x="110" y="277" font-size="11" fill="#14532d" text-anchor="middle">patch embedding</text>
+    <text x="110" y="318" font-size="13" font-weight="600" fill="#334155" text-anchor="middle">trains everything</text>
+    <text x="110" y="340" font-size="13" fill="#64748b" text-anchor="middle">~86M params · 100%</text>
+  </g>
+
+  <!-- Card 2: linear probing -->
+  <g transform="translate(270 60)">
+    <rect width="220" height="360" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="110" y="30" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">Linear probing</text>
+    <text x="110" y="50" font-size="12" fill="#64748b" text-anchor="middle">baseline 2</text>
+    <rect x="50" y="66" width="120" height="26" rx="6" fill="#bbf7d0" stroke="#16a34a" stroke-width="1.5"/>
+    <text x="110" y="84" font-size="12" fill="#14532d" text-anchor="middle">task heads</text>
+    <g fill="#bfdbfe" stroke="#2563eb" stroke-width="1.5">
+      <rect x="50" y="102" width="120" height="20" rx="5"/><rect x="50" y="128" width="120" height="20" rx="5"/>
+      <rect x="50" y="154" width="120" height="20" rx="5"/><rect x="50" y="180" width="120" height="20" rx="5"/>
+      <rect x="50" y="206" width="120" height="20" rx="5"/><rect x="50" y="232" width="120" height="20" rx="5"/>
+      <rect x="50" y="262" width="120" height="22" rx="5"/>
+    </g>
+    <text x="110" y="277" font-size="11" fill="#1e3a8a" text-anchor="middle">patch embedding</text>
+    <text x="110" y="318" font-size="13" font-weight="600" fill="#334155" text-anchor="middle">trains the heads only</text>
+    <text x="110" y="340" font-size="13" fill="#64748b" text-anchor="middle">~0.02M params · 0.03%</text>
+  </g>
+
+  <!-- Card 3: visual prompt tuning (proposed) -->
+  <g transform="translate(510 60)">
+    <rect width="220" height="360" rx="14" fill="#f0fdf4" stroke="#16a34a" stroke-width="3"/>
+    <text x="110" y="30" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">Visual Prompt Tuning</text>
+    <rect x="74" y="38" width="72" height="18" rx="9" fill="#16a34a"/>
+    <text x="110" y="51" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">PROPOSED</text>
+    <rect x="50" y="66" width="120" height="26" rx="6" fill="#bbf7d0" stroke="#16a34a" stroke-width="1.5"/>
+    <text x="110" y="84" font-size="12" fill="#14532d" text-anchor="middle">task heads</text>
+    <g fill="#bfdbfe" stroke="#2563eb" stroke-width="1.5">
+      <rect x="62" y="102" width="108" height="20" rx="5"/><rect x="62" y="128" width="108" height="20" rx="5"/>
+      <rect x="62" y="154" width="108" height="20" rx="5"/><rect x="62" y="180" width="108" height="20" rx="5"/>
+      <rect x="62" y="206" width="108" height="20" rx="5"/><rect x="62" y="232" width="108" height="20" rx="5"/>
+      <rect x="50" y="262" width="120" height="22" rx="5"/>
+    </g>
+    <g fill="#4ade80" stroke="#15803d" stroke-width="1.5">
+      <rect x="40" y="105" width="16" height="14" rx="3"/><rect x="40" y="131" width="16" height="14" rx="3"/>
+      <rect x="40" y="157" width="16" height="14" rx="3"/><rect x="40" y="183" width="16" height="14" rx="3"/>
+      <rect x="40" y="209" width="16" height="14" rx="3"/><rect x="40" y="235" width="16" height="14" rx="3"/>
+    </g>
+    <text x="110" y="277" font-size="11" fill="#1e3a8a" text-anchor="middle">patch embedding</text>
+    <text x="110" y="318" font-size="13" font-weight="600" fill="#334155" text-anchor="middle">trains prompts + heads</text>
+    <text x="110" y="340" font-size="13" fill="#64748b" text-anchor="middle">~0.3M params · 0.35%</text>
+  </g>
+
+  <!-- Card 4: adapters -->
+  <g transform="translate(750 60)">
+    <rect width="220" height="360" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="110" y="30" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">Adapters</text>
+    <text x="110" y="50" font-size="12" fill="#64748b" text-anchor="middle">baseline 3 · AdaptFormer</text>
+    <rect x="50" y="66" width="120" height="26" rx="6" fill="#bbf7d0" stroke="#16a34a" stroke-width="1.5"/>
+    <text x="110" y="84" font-size="12" fill="#14532d" text-anchor="middle">task heads</text>
+    <g fill="#bfdbfe" stroke="#2563eb" stroke-width="1.5">
+      <rect x="50" y="102" width="108" height="20" rx="5"/><rect x="50" y="128" width="108" height="20" rx="5"/>
+      <rect x="50" y="154" width="108" height="20" rx="5"/><rect x="50" y="180" width="108" height="20" rx="5"/>
+      <rect x="50" y="206" width="108" height="20" rx="5"/><rect x="50" y="232" width="108" height="20" rx="5"/>
+      <rect x="50" y="262" width="120" height="22" rx="5"/>
+    </g>
+    <g fill="#4ade80" stroke="#15803d" stroke-width="1.5">
+      <rect x="164" y="105" width="16" height="14" rx="3"/><rect x="164" y="131" width="16" height="14" rx="3"/>
+      <rect x="164" y="157" width="16" height="14" rx="3"/><rect x="164" y="183" width="16" height="14" rx="3"/>
+      <rect x="164" y="209" width="16" height="14" rx="3"/><rect x="164" y="235" width="16" height="14" rx="3"/>
+    </g>
+    <text x="110" y="277" font-size="11" fill="#1e3a8a" text-anchor="middle">patch embedding</text>
+    <text x="110" y="318" font-size="13" font-weight="600" fill="#334155" text-anchor="middle">trains adapters + heads</text>
+    <text x="110" y="340" font-size="13" fill="#64748b" text-anchor="middle">~1.2M params per task · ~1.4%</text>
+  </g>
+
+  <!-- legend -->
+  <g font-size="13" fill="#334155">
+    <rect x="300" y="438" width="16" height="16" rx="4" fill="#bbf7d0" stroke="#16a34a" stroke-width="1.5"/>
+    <text x="324" y="451">trained</text>
+    <rect x="410" y="438" width="16" height="16" rx="4" fill="#bfdbfe" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="434" y="451">frozen</text>
+    <text x="510" y="451" fill="#64748b">counts: ViT-B/16, 3 tasks, 10 prompt tokens</text>
+  </g>
+</svg>

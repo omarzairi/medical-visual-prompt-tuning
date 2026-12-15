@@ -1,0 +1,240 @@
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="Medical Visual Prompt Tuning — one frozen Vision Transformer, three medical diagnoses" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/omarzairi/medical-visual-prompt-tuning/actions/workflows/ci.yml"><img src="https://github.com/omarzairi/medical-visual-prompt-tuning/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/PyTorch-2.3%2B-EE4C2C?logo=pytorch&logoColor=white" alt="PyTorch 2.3+">
+  <img src="https://img.shields.io/badge/timm-ViT--B%2F16-FFD21E?logo=huggingface&logoColor=black" alt="timm ViT-B/16">
+  <img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT license">
+  <a href="https://kaggle.com/kernels/welcome?src=https://github.com/omarzairi/medical-visual-prompt-tuning/blob/main/notebooks/00_kaggle_quickstart.ipynb"><img src="https://kaggle.com/static/images/open-in-kaggle.svg" alt="Open in Kaggle"></a>
+</p>
+
+<p align="center">
+  <b>Can one frozen foundation model learn to read chest X-rays, brain MRIs and skin lesions<br>
+  while training less than 1% of its parameters?</b>
+</p>
+
+---
+
+## Overview
+
+Big pretrained **Vision Transformers** see millions of natural images, but medical images look nothing
+like ImageNet, and labelled medical data is scarce. Fine-tuning all ~86M weights of a ViT for every new
+task is expensive and easily overfits.
+
+This project takes **one ViT-B/16 pretrained on ImageNet-21k, freezes it completely**, and teaches it
+**three diagnosis tasks at once** by learning only a few **visual prompt tokens** per task (inserted next
+to the image patches at every layer) plus one small classification head per task:
+
+| Task | Dataset | Output |
+|---|---|---|
+| 🫁 Lung pathologies on chest X-rays | ChestX-ray14 (NIH) | 14 labels, multi-label |
+| 🧠 Brain tumour regions on MRI slices | BraTS2020 | 4 classes |
+| 🔬 Skin lesion type on dermoscopy | HAM10000 | 7 classes |
+
+We then compare this **Visual Prompt Tuning (VPT)** approach with full fine-tuning, linear probing and
+adapter layers, and look at **where the model looks** with attention maps and Grad-CAM.
+
+> Course project — **ENICAR**, Advanced AI · Data Mining · Computer Vision.
+> Full subject (in French): [`docs/Projet2_DM_IAA_CV.pdf`](docs/Projet2_DM_IAA_CV.pdf).
+
+## Contents
+
+- [How it works](#how-it-works)
+- [Research questions](#research-questions)
+- [Methods compared](#methods-compared)
+- [Datasets](#datasets)
+- [Quickstart](#quickstart)
+- [Project structure](#project-structure)
+- [Roadmap](#roadmap)
+- [Results](#results)
+- [References](#references)
+- [Team](#team)
+
+## How it works
+
+<p align="center">
+  <img src="docs/assets/architecture.svg" alt="Architecture: frozen ViT-B/16 with task-specific prompt tokens and three task heads" width="85%">
+</p>
+
+1. The image is cut into 16 × 16 patches (196 tokens for a 224 × 224 image), embedded, and given
+   **positional embeddings**, exactly as in the pretrained ViT.
+2. A set of **learnable prompt tokens for the current task** is inserted right after the `[CLS]` token:
+
+   $$z_0 = [\,x_{cls},\ P^{(0)}_{task},\ E(x) + E_{pos}\,], \qquad P^{(i)}_{task} \in \mathbb{R}^{N_p \times 768}$$
+
+3. **VPT-Deep:** before every one of the 12 frozen transformer blocks, the previous prompts are
+   replaced by a fresh set $P^{(i)}_{task}$. Only these prompts and the task heads receive gradients.
+4. The final `[CLS]` token goes to the head of the current task (LayerNorm + Linear).
+
+With 10 prompt tokens per block this trains about **0.3M parameters for all three tasks — 0.35% of
+the network** — while the ~86M backbone weights stay untouched and shared.
+
+> **A note on the subject's sample code.** It concatenates `[CLS, prompts, patches]` without adding the
+> ViT's positional embeddings, which silently breaks a pretrained ViT. Our implementation
+> ([`models/visual_prompt.py`](models/visual_prompt.py)) adds them first and inserts prompts afterwards;
+> a regression test checks that with zero prompts the model reproduces the backbone exactly.
+
+## Research questions
+
+| | Hypothesis | How we test it |
+|---|---|---|
+| **H1** | Prompt learning reaches **~95% of full fine-tuning** performance with **~1% of the trainable parameters**. | AUC / macro-F1 per task vs. trainable parameters, for the 4 methods. |
+| **H2** | Training the three tasks **together** helps each task (knowledge transfer). | One multi-task VPT model vs. three single-task VPT models. |
+| **H3** | Attention maps of the prompt model are **more interpretable** than those of full fine-tuning. | Attention rollout / Grad-CAM side by side, plus the share of the heatmap inside BraTS tumour masks. |
+
+## Methods compared
+
+<p align="center">
+  <img src="docs/assets/methods.svg" alt="Full fine-tuning, linear probing, visual prompt tuning and adapters: what is trained and what is frozen" width="90%">
+</p>
+
+All four share the same backbone, data, heads, training loop and metrics, so the comparison is fair.
+Metrics per task: accuracy, balanced accuracy, macro-F1, AUC-ROC — plus trainable parameters,
+training time and peak GPU memory.
+
+## Datasets
+
+| Dataset | Images | Task | Get it |
+|---|---|---|---|
+| **ChestX-ray14** | 112,120 X-rays · 30,805 patients | 14 pathologies, multi-label | Kaggle `nih-chest-xrays/data` · [NIH](https://nihcc.app.box.com/v/ChestXray-NIHCC) |
+| **BraTS2020** | 369 patients, 3D MRI → 2D slices | 4 tumour classes | Kaggle `awsaf49/brats20-dataset-training-validation` · [UPenn](https://www.med.upenn.edu/cbica/brats2020/data.html) |
+| **HAM10000** | 10,015 dermoscopy images | 7 lesion types | Kaggle `kmader/skin-cancer-mnist-ham10000` · [Harvard Dataverse](https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/DBW86T) |
+
+No image is stored in this repo. Labels, preprocessing, patient-level splits, licenses and pitfalls:
+**[docs/DATASETS.md](docs/DATASETS.md)**.
+
+## Quickstart
+
+### On Kaggle (recommended — free GPU, no download)
+
+1. Click **Open in Kaggle** above (or upload [`notebooks/00_kaggle_quickstart.ipynb`](notebooks/00_kaggle_quickstart.ipynb)).
+2. **Add Input** → `kmader/skin-cancer-mnist-ham10000`; **Settings** → GPU on, Internet on.
+3. Run all cells: it clones this repo and trains a linear probe on HAM10000 with the frozen ViT.
+
+### Locally
+
+```bash
+git clone https://github.com/omarzairi/medical-visual-prompt-tuning.git
+cd medical-visual-prompt-tuning
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install torch torchvision                           # pick the CUDA or CPU build for your machine
+pip install -r requirements.txt
+python -m pytest -q                                     # offline tests, ~1 min on CPU
+```
+
+Download data (needs a Kaggle API token, see [docs/DATASETS.md](docs/DATASETS.md)) and train:
+
+```bash
+python -m data.download_datasets --dataset ham10000
+python -m training.train --config configs/ham10000_linear_probe.yaml
+python -m training.train --config configs/ham10000_linear_probe.yaml --set method=vpt_deep n_prompts=10 lr=1e-3
+```
+
+Every run writes `runs/<run_name>/results.json` (metrics, trainable parameters, time, GPU memory) and
+`best.pt` (only the trained weights — a VPT checkpoint is about 1 MB). Add `--set wandb=true` to log to
+Weights & Biases.
+
+## Project structure
+
+```
+medical-visual-prompt-tuning/
+├── configs/                  YAML experiment configs (base.yaml + one file per experiment)
+├── data/
+│   ├── download_datasets.py  ✅ Kaggle download for the three datasets
+│   ├── common.py             ✅ task registry (ids, classes) + image transforms
+│   ├── ham10000_loader.py    ✅ HAM10000 with lesion-level split and class weights
+│   ├── chestxray_loader.py   🔲 ChestX-ray14, multi-label, patient split
+│   ├── brats_loader.py       🔲 BraTS2020, 3D volumes → 2D slices, keeps masks
+│   └── splits/               frozen train/val/test splits (CSV)
+├── models/
+│   ├── vit_backbone.py       ✅ frozen timm ViT-B/16
+│   ├── base.py               ✅ MultiTaskModel: forward(x, task_id)
+│   ├── multi_task_head.py    ✅ one LayerNorm + Linear head per task
+│   ├── linear_probe.py       ✅ baseline 2
+│   ├── visual_prompt.py      ✅ VPT-Deep (proposed) · 🔲 VPT-Shallow
+│   ├── full_finetune.py      🔲 baseline 1
+│   └── adapter_layers.py     🔲 baseline 3 (AdaptFormer)
+├── training/
+│   ├── train.py              ✅ single entry point: python -m training.train --config ...
+│   ├── engine.py             ✅ AdamW + cosine, AMP, round-robin multi-task batches, checkpoints
+│   ├── config.py · tracker.py  ✅ YAML configs with overrides · JSONL + W&B logging
+│   └── train_baseline.py · train_prompt.py · train_adapter.py   ✅ method-specific entry points
+├── evaluation/
+│   ├── metrics.py            ✅ accuracy, balanced acc., macro-F1, AUC, params, time, GPU memory
+│   └── interpretability.py   🔲 attention rollout, Grad-CAM, tumour-mask overlap score
+├── experiments/
+│   └── compare_methods.py    🔲 4 methods × 3 tasks results table
+├── notebooks/                00 Kaggle quickstart ✅ · 01 data exploration · 02 baselines · 03 prompt analysis
+├── tests/                    pytest suite, runs offline on CPU in CI
+└── docs/                     subject PDF, dataset guide, contribution guide, figures
+```
+
+✅ ready to use · 🔲 to build — each stub explains what to implement and the pitfalls to avoid.
+
+## Roadmap
+
+The six-week plan from the subject:
+
+```mermaid
+flowchart LR
+    W1["<b>Week 1</b><br/>State of the art<br/>+ dataset setup"] --> W2["<b>Week 2</b><br/>ViT baseline<br/>+ metrics"]
+    W2 --> W3["<b>Week 3</b><br/>Visual prompts<br/>full architecture"]
+    W3 --> W4["<b>Week 4</b><br/>Multi-task<br/>training"]
+    W4 --> W5["<b>Week 5</b><br/>Comparative<br/>experiments"]
+    W5 --> W6["<b>Week 6</b><br/>Interpretability<br/>+ report + demo"]
+```
+
+- [x] Shared code base: configs, training loop, metrics, VPT-Deep, HAM10000 pipeline, CI
+- [ ] ChestX-ray14 and BraTS2020 loaders (patient-level splits)
+- [ ] Baselines: full fine-tuning, adapters, VPT-Shallow
+- [ ] Multi-task training and ablations (number of prompts, few-shot 1% / 10% / 100%)
+- [ ] Interpretability: attention rollout, Grad-CAM, tumour-mask overlap score
+- [ ] Results table, report and demo (upload an image → prediction + heatmap)
+
+## Results
+
+*To be filled with real runs.* Mean over 3 seeds, test split.
+
+| Method | Trainable params | ChestX-ray14<br/>mean AUC | BraTS2020<br/>macro-F1 | HAM10000<br/>macro-F1 | Train time | Peak GPU mem |
+|---|---|---|---|---|---|---|
+| Full fine-tuning | ~86M | — | — | — | — | — |
+| Linear probing | ~0.02M | — | — | — | — | — |
+| Adapters (AdaptFormer) | ~1.2M / task | — | — | — | — | — |
+| **VPT-Deep (ours)** | **~0.3M** | — | — | — | — | — |
+
+## References
+
+1. Dosovitskiy et al., *An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale*, ICLR 2021 — [arXiv:2010.11929](https://arxiv.org/abs/2010.11929)
+2. Jia et al., *Visual Prompt Tuning*, ECCV 2022 — [arXiv:2203.12119](https://arxiv.org/abs/2203.12119) · [code](https://github.com/KMnP/vpt)
+3. Chen et al., *AdaptFormer: Adapting Vision Transformers for Scalable Visual Recognition*, NeurIPS 2022 — [arXiv:2205.13535](https://arxiv.org/abs/2205.13535)
+4. Zhou et al., *Learning to Prompt for Vision-Language Models* (CoOp), IJCV 2022 — [arXiv:2109.01134](https://arxiv.org/abs/2109.01134)
+5. Wang et al., *MedCLIP: Contrastive Learning from Unpaired Medical Images and Text*, EMNLP 2022 — [code](https://github.com/RyanWangZf/MedCLIP)
+6. Kirillov et al., *Segment Anything*, ICCV 2023 — [arXiv:2304.02643](https://arxiv.org/abs/2304.02643)
+7. Abnar & Zuidema, *Quantifying Attention Flow in Transformers*, ACL 2020 — [arXiv:2005.00928](https://arxiv.org/abs/2005.00928)
+8. Selvaraju et al., *Grad-CAM*, ICCV 2017 — [arXiv:1610.02391](https://arxiv.org/abs/1610.02391) · [pytorch-grad-cam](https://github.com/jacobgil/pytorch-grad-cam)
+9. Wang et al., *ChestX-ray8*, CVPR 2017 — [arXiv:1705.02315](https://arxiv.org/abs/1705.02315) · Menze et al., *BRATS*, IEEE TMI 2015 · Tschandl et al., *HAM10000*, Scientific Data 2018 — [arXiv:1803.10417](https://arxiv.org/abs/1803.10417)
+
+Tools: [timm](https://github.com/huggingface/pytorch-image-models) · [PyTorch](https://pytorch.org) · [Weights & Biases](https://wandb.ai) · [nibabel](https://nipy.org/nibabel)
+
+## Team
+
+<table>
+  <tr>
+    <td align="center"><a href="https://github.com/omarzairi"><img src="https://github.com/omarzairi.png?size=120" width="90" alt="Omar Zairi"><br><sub><b>Omar Zairi</b></sub></a></td>
+    <td align="center"><a href="https://github.com/emnathouabtia"><img src="https://github.com/emnathouabtia.png?size=120" width="90" alt="Emna Thouabtia"><br><sub><b>Emna Thouabtia</b></sub></a></td>
+    <td align="center"><a href="https://github.com/arijchabbouh"><img src="https://github.com/arijchabbouh.png?size=120" width="90" alt="Arij Chabbouh"><br><sub><b>Arij Chabbouh</b></sub></a></td>
+    <td align="center"><a href="https://github.com/nourbribech"><img src="https://github.com/nourbribech.png?size=120" width="90" alt="Nour Bribech"><br><sub><b>Nour Bribech</b></sub></a></td>
+  </tr>
+</table>
+
+Want to contribute? Read **[docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)**.
+
+## License
+
+Code: [MIT](LICENSE). The datasets are **not** part of this repository and keep their own terms
+(HAM10000: CC BY-NC 4.0; ChestX-ray14: NIH terms with attribution; BraTS2020: research use with
+citation) — see [docs/DATASETS.md](docs/DATASETS.md). This is a research/teaching project, **not a
+medical device**: do not use it for clinical decisions.

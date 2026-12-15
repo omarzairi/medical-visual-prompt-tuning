@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Medical Visual Prompt Tuning — one frozen Vision Transformer, three medical diagnoses</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a1a33"/>
+      <stop offset="1" stop-color="#123a63"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="patch" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#1e40af"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="360" rx="24" fill="url(#bg)"/>
+
+  <!-- Left: text -->
+  <text x="64" y="92" font-size="18" font-weight="600" fill="#7dd3fc" letter-spacing="3">VISION FOUNDATION MODELS · PROMPT LEARNING</text>
+  <text x="64" y="156" font-size="50" font-weight="700" fill="#ffffff">Medical Visual Prompt Tuning</text>
+  <rect x="64" y="174" width="120" height="5" rx="2.5" fill="url(#accent)"/>
+  <text x="64" y="222" font-size="25" fill="#cbd5e1">One frozen Vision Transformer. Three medical diagnoses.</text>
+
+  <!-- Task chips -->
+  <g font-size="17" fill="#e2e8f0">
+    <rect x="64" y="252" width="240" height="44" rx="22" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.18"/>
+    <circle cx="88" cy="274" r="7" fill="#f59e0b"/>
+    <text x="104" y="280">Chest X-ray · 14 labels</text>
+
+    <rect x="320" y="252" width="240" height="44" rx="22" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.18"/>
+    <circle cx="344" cy="274" r="7" fill="#a78bfa"/>
+    <text x="360" y="280">Brain MRI · 4 classes</text>
+
+    <rect x="576" y="252" width="250" height="44" rx="22" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.18"/>
+    <circle cx="600" cy="274" r="7" fill="#f472b6"/>
+    <text x="616" y="280">Skin lesions · 7 classes</text>
+  </g>
+  <text x="64" y="328" font-size="15" fill="#94a3b8">ChestX-ray14 · BraTS2020 · HAM10000  —  PyTorch · timm · ViT-B/16 (ImageNet-21k)</text>
+
+  <!-- Right: frozen patch grid with learned prompt tokens -->
+  <g transform="translate(944 52)">
+    <!-- prompt tokens (trainable) -->
+    <g fill="url(#accent)">
+      <rect x="0" y="0" width="36" height="36" rx="7"/>
+      <rect x="0" y="44" width="36" height="36" rx="7" fill-opacity="0.85"/>
+      <rect x="0" y="88" width="36" height="36" rx="7" fill-opacity="0.7"/>
+      <rect x="0" y="132" width="36" height="36" rx="7" fill-opacity="0.55"/>
+    </g>
+    <!-- 6x6 patch grid (frozen) -->
+    <g fill="url(#patch)">
+      <rect x="56" y="0" width="36" height="36" rx="5" fill-opacity="0.95"/><rect x="100" y="0" width="36" height="36" rx="5" fill-opacity="0.6"/><rect x="144" y="0" width="36" height="36" rx="5" fill-opacity="0.8"/><rect x="188" y="0" width="36" height="36" rx="5" fill-opacity="0.45"/><rect x="232" y="0" width="36" height="36" rx="5" fill-opacity="0.7"/><rect x="276" y="0" width="36" height="36" rx="5" fill-opacity="0.5"/>
+      <rect x="56" y="44" width="36" height="36" rx="5" fill-opacity="0.5"/><rect x="100" y="44" width="36" height="36" rx="5" fill-opacity="0.85"/><rect x="144" y="44" width="36" height="36" rx="5" fill-opacity="0.55"/><rect x="188" y="44" width="36" height="36" rx="5" fill-opacity="0.9"/><rect x="232" y="44" width="36" height="36" rx="5" fill-opacity="0.4"/><rect x="276" y="44" width="36" height="36" rx="5" fill-opacity="0.75"/>
+      <rect x="56" y="88" width="36" height="36" rx="5" fill-opacity="0.7"/><rect x="100" y="88" width="36" height="36" rx="5" fill-opacity="0.4"/><rect x="144" y="88" width="36" height="36" rx="5" fill-opacity="0.95"/><rect x="188" y="88" width="36" height="36" rx="5" fill-opacity="0.6"/><rect x="232" y="88" width="36" height="36" rx="5" fill-opacity="0.85"/><rect x="276" y="88" width="36" height="36" rx="5" fill-opacity="0.45"/>
+      <rect x="56" y="132" width="36" height="36" rx="5" fill-opacity="0.45"/><rect x="100" y="132" width="36" height="36" rx="5" fill-opacity="0.75"/><rect x="144" y="132" width="36" height="36" rx="5" fill-opacity="0.5"/><rect x="188" y="132" width="36" height="36" rx="5" fill-opacity="0.8"/><rect x="232" y="132" width="36" height="36" rx="5" fill-opacity="0.55"/><rect x="276" y="132" width="36" height="36" rx="5" fill-opacity="0.9"/>
+      <rect x="56" y="176" width="36" height="36" rx="5" fill-opacity="0.85"/><rect x="100" y="176" width="36" height="36" rx="5" fill-opacity="0.5"/><rect x="144" y="176" width="36" height="36" rx="5" fill-opacity="0.7"/><rect x="188" y="176" width="36" height="36" rx="5" fill-opacity="0.4"/><rect x="232" y="176" width="36" height="36" rx="5" fill-opacity="0.95"/><rect x="276" y="176" width="36" height="36" rx="5" fill-opacity="0.6"/>
+    </g>
+    <text x="18" y="196" font-size="13" fill="#6ee7b7" text-anchor="middle">prompts</text>
+    <text x="184" y="240" font-size="13" fill="#93c5fd" text-anchor="middle">frozen ViT patch tokens</text>
+  </g>
+</svg>
