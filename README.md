@@ -154,7 +154,7 @@ medical-visual-prompt-tuning/
 │   ├── base.py               ✅ MultiTaskModel: forward(x, task_id)
 │   ├── multi_task_head.py    ✅ one LayerNorm + Linear head per task
 │   ├── linear_probe.py       ✅ baseline 2
-│   ├── visual_prompt.py      ✅ VPT-Deep (proposed) · 🔲 VPT-Shallow
+│   ├── visual_prompt.py      ✅ VPT-Deep (proposed) · ✅ VPT-Shallow
 │   ├── full_finetune.py      🔲 baseline 1
 │   └── adapter_layers.py     🔲 baseline 3 (AdaptFormer)
 ├── training/
@@ -189,7 +189,8 @@ flowchart LR
 
 - [x] Shared code base: configs, training loop, metrics, VPT-Deep, HAM10000 pipeline, CI
 - [ ] ChestX-ray14 and BraTS2020 loaders (patient-level splits)
-- [ ] Baselines: full fine-tuning, adapters, VPT-Shallow
+- [x] VPT-Shallow (prompts at the input only)
+- [ ] Baselines: full fine-tuning, adapters
 - [ ] Multi-task training and ablations (number of prompts, few-shot 1% / 10% / 100%)
 - [ ] Interpretability: attention rollout, Grad-CAM, tumour-mask overlap score
 - [ ] Results table, report and demo (upload an image → prediction + heatmap)

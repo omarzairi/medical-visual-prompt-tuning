@@ -76,8 +76,7 @@ Task ids are fixed: `0` ChestX-ray14 · `1` BraTS2020 · `2` HAM10000 (`data/com
 
 ### Adding an adaptation method
 
-1. Implement it in its stub file (`models/full_finetune.py`, `models/adapter_layers.py`,
-   `VPTShallow` in `models/visual_prompt.py`).
+1. Implement it in its stub file (`models/full_finetune.py`, `models/adapter_layers.py`).
 2. Register it in `models/__init__.py::build_model`.
 3. Test the output shapes for the three tasks and **which parameters are trainable**
    (use `vit_tiny_patch16_224` with `pretrained=False` so tests stay fast and offline).
