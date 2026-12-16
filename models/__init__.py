@@ -12,7 +12,7 @@ METHODS = ("linear_probe", "vpt_deep", "vpt_shallow", "full_finetune", "adapter"
 
 def build_model(method: str, backbone_name: str = DEFAULT_BACKBONE, pretrained: bool = True,
                 img_size: int | None = None, num_classes: Sequence[int] = DEFAULT_NUM_CLASSES,
-                n_prompts: int = 10) -> MultiTaskModel:
+                 n_prompts: int = 10, n_shared_prompts: int = 0) -> MultiTaskModel:
     if method not in METHODS:
         raise KeyError(f"unknown method {method!r}; valid methods: {', '.join(METHODS)}")
     # Full fine-tuning is the only method that trains the backbone.
@@ -27,5 +27,8 @@ def build_model(method: str, backbone_name: str = DEFAULT_BACKBONE, pretrained: 
         from models.adapter_layers import AdapterViT
         return AdapterViT(backbone, num_classes)
     from models.visual_prompt import VPTDeep, VPTShallow
-    cls = VPTDeep if method == "vpt_deep" else VPTShallow
-    return cls(backbone, num_classes, n_prompts=n_prompts)
+    if method == "vpt_deep":
+        return VPTDeep(backbone, num_classes, n_prompts=n_prompts, n_shared_prompts=n_shared_prompts)
+    if n_shared_prompts:
+        raise ValueError("n_shared_prompts is only implemented for vpt_deep")
+    return VPTShallow(backbone, num_classes, n_prompts=n_prompts)

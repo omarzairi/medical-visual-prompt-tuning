@@ -33,6 +33,7 @@ class Config:
     pretrained: bool = True
     image_size: int = 224
     n_prompts: int = 10
+    n_shared_prompts: int = 0                   # VPT-Deep: prompts per block shared by all tasks (H2)
     epochs: int = 20
     batch_size: int = 64
     lr: float = 1e-3

@@ -12,6 +12,7 @@ backbone: vit_base_patch16_224.augreg_in21k   # ViT-B/16, ImageNet-21k, ~86M par
 pretrained: true
 image_size: 224
 n_prompts: 10                   # prompt tokens per block per task (VPT)
+n_shared_prompts: 0             # VPT-Deep: how many of them are shared by all tasks (H2)
 
 epochs: 20
 batch_size: 64
