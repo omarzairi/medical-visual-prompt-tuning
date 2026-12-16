@@ -84,6 +84,8 @@ def load_config(path: str | Path, overrides: Sequence[str] = ()) -> Config:
     for name in ("lr", "weight_decay"):  # YAML reads "1e-3" (no dot) as a string
         if name in values:
             values[name] = float(values[name])
+    if isinstance(values.get("tasks"), str):  # "tasks=ham10000" means ["ham10000"]
+        values["tasks"] = [values["tasks"]]
     cfg = Config(**values, data_root=data_root)
     for task in [*cfg.tasks, *cfg.data_root]:
         if task not in TASKS:
