@@ -49,3 +49,9 @@ def test_multitask_template_lists_all_tasks():
 def test_scientific_notation_override_is_a_float():
     cfg = load_config(HAM_LP, ["lr=1e-3", "weight_decay=5e-2", "epochs=3"])
     assert cfg.lr == 0.001 and isinstance(cfg.lr, float) and cfg.weight_decay == 0.05
+
+
+def test_single_task_without_brackets_is_a_list():
+    """`--set tasks=ham10000` (or `tasks: ham10000` in YAML) used to fail with "unknown task 'h'"."""
+    cfg = load_config("configs/base.yaml", ["tasks=ham10000"])
+    assert cfg.tasks == ["ham10000"]
