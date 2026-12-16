@@ -40,3 +40,44 @@ def fake_ham_root(tmp_path: Path) -> Path:
                          "dx_type": "histo", "age": 50.0, "sex": "male", "localization": "back"})
     pd.DataFrame(rows).to_csv(root / "HAM10000_metadata.csv", index=False)
     return root
+CHEST_CLASSES = ("Atelectasis", "Cardiomegaly", "Effusion", "Infiltration", "Mass", "Nodule", "Pneumonia",
+                 "Pneumothorax", "Consolidation", "Edema", "Emphysema", "Fibrosis", "Pleural_Thickening", "Hernia")
+CHEST_PATIENTS = 30
+CHEST_IMAGES_PER_PATIENT = 3
+def _write_chest_root(root: Path, official_lists: bool) -> Path:
+    """30 patients x 3 images, Kaggle-like folders."""
+    folders = [root / "images_001" / "images", root / "images_002" / "images"]
+    for folder in folders:
+        folder.mkdir(parents=True)
+    rng = np.random.default_rng(0)
+    rows = []
+    for patient in range(1, CHEST_PATIENTS + 1):
+        for visit in range(CHEST_IMAGES_PER_PATIENT):
+            image_id = f"{patient:08d}_{visit:03d}.png"
+            k = (patient + visit) % (len(CHEST_CLASSES) + 1)   # all labels + "No Finding"
+            labels = "No Finding" if k == len(CHEST_CLASSES) else CHEST_CLASSES[k]
+            if visit == 2 and k < len(CHEST_CLASSES) - 1:
+                labels += "|" + CHEST_CLASSES[k + 1]           # some images have two labels
+            pixels = rng.integers(0, 255, size=(16, 16), dtype=np.uint8)
+            Image.fromarray(pixels, mode="L").save(folders[patient % 2] / image_id)
+            rows.append({"Image Index": image_id, "Finding Labels": labels, "Follow-up #": visit,
+                         "Patient ID": patient, "Patient Age": 50, "Patient Gender": "M", "View Position": "PA"})
+    pd.DataFrame(rows).to_csv(root / "Data_Entry_2017.csv", index=False)
+    if official_lists:
+        test = [r["Image Index"] for r in rows if r["Patient ID"] > 24]   # last 6 patients
+        train_val = [r["Image Index"] for r in rows if r["Patient ID"] <= 24]
+        (root / "test_list.txt").write_text("\n".join(test) + "\n")
+        (root / "train_val_list.txt").write_text("\n".join(train_val) + "\n")
+    return root
+
+
+@pytest.fixture
+def fake_chest_root(tmp_path: Path) -> Path:
+    """Like Kaggle nih-chest-xrays/data, with the official lists."""
+    return _write_chest_root(tmp_path / "chestxray14", official_lists=True)
+
+
+@pytest.fixture
+def fake_chest_sample_root(tmp_path: Path) -> Path:
+    """Like the 5% sample nih-chest-xrays/sample: no official lists."""
+    return _write_chest_root(tmp_path / "chestxray14_sample", official_lists=False)

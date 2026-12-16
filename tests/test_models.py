@@ -54,13 +54,9 @@ def test_unknown_method_lists_valid_ones():
         build_model("lora", TINY, False, 32, (14, 4, 7), 10)
 
 
-@pytest.mark.parametrize("task, filename", [
-    ("chestxray14", "chestxray_loader.py"),
-    ("brats2020", "brats_loader.py"),
-])
-def test_stub_datasets_point_to_their_file(task, filename, tmp_path):
-    with pytest.raises(NotImplementedError, match=filename):
-        build_dataset(task, tmp_path, "train", None)
+def test_stub_datasets_point_to_their_file(tmp_path):
+    with pytest.raises(NotImplementedError, match="brats_loader.py"):
+        build_dataset("brats2020", tmp_path, "train", None)
 
 
 def test_stub_loaders_export_class_names():
