@@ -1,4 +1,4 @@
-"""The proposed method — Visual Prompt Tuning (Jia et al., ECCV 2022), VPT-Deep variant.
+"""The proposed method — Visual Prompt Tuning (Jia et al., ECCV 2022): VPT-Deep, plus VPT-Shallow below.
 
 The ViT stays frozen. Each task owns a set of learnable prompt tokens for every block:
 `prompts[task][layer]` has shape (n_prompts, embed_dim). Before block 0 the task's prompts are inserted
@@ -51,12 +51,29 @@ class VPTDeep(MultiTaskModel):
 
 
 class VPTShallow(MultiTaskModel):
-    """TODO(team): VPT-Shallow — prompts inserted once, before block 0, then kept through all blocks.
+    """VPT-Shallow: each task's prompts are inserted once, before block 0, and carried through every block.
 
-    Same as `VPTDeep` but with `prompts` of shape (n_tasks, n_prompts, embed_dim) and no replacement
-    inside the loop. Report it next to VPT-Deep (the VPT paper shows Deep is clearly stronger).
-    Tests to add: shapes, trainable parameters = prompts + heads, 0 prompts reproduces the backbone.
+    Only `n_prompts x embed_dim` parameters per task (7.7K for ViT-B with 10 prompts), against
+    `n_blocks` times more for VPT-Deep. Reported next to VPT-Deep; the VPT paper finds Deep stronger.
     """
 
-    def __init__(self, *args, **kwargs):
-        raise NotImplementedError("TODO(team): VPT-Shallow — see VPTShallow in models/visual_prompt.py")
+    def __init__(self, backbone: nn.Module, num_classes: Sequence[int] = DEFAULT_NUM_CLASSES,
+                 n_prompts: int = 10, init_range: float = 0.1):
+        super().__init__(backbone, num_classes)
+        self.n_prompts = n_prompts
+        dim = backbone.embed_dim
+        # One Parameter per task, for the same reason as VPTDeep.
+        self.prompts = nn.ParameterList(
+            nn.Parameter(torch.empty(n_prompts, dim).uniform_(-init_range, init_range))
+            for _ in range(len(num_classes)))
+
+    def features(self, x: torch.Tensor, task_id: int) -> torch.Tensor:
+        vit = self.backbone
+        x = vit.patch_embed(x)
+        x = vit._pos_embed(x)          # prepends [CLS] and adds positional embeddings
+        x = vit.patch_drop(x)
+        x = vit.norm_pre(x)
+        prompt = self.prompts[task_id].expand(x.shape[0], -1, -1)
+        x = vit.blocks(torch.cat([x[:, :1], prompt, x[:, 1:]], dim=1))
+        x = vit.norm(x)
+        return x[:, 0]
