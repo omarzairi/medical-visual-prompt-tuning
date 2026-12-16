@@ -36,10 +36,11 @@ def test_checkpoint_holds_only_trainable_tensors(fake_ham_root, tmp_path):
     assert state and all(k.startswith("head.") for k in state)
 
 
-def test_e2e_vpt_deep_cpu(fake_ham_root, tmp_path):
+@pytest.mark.parametrize("method", ["vpt_deep", "vpt_shallow"])
+def test_e2e_vpt_cpu(method, fake_ham_root, tmp_path):
     result = train_prompt.main(_args(HAM_LP, fake_ham_root, tmp_path,
-                                     "method=vpt_deep", "n_prompts=2", "epochs=1", "run_name=vpt"))
-    assert result["method"] == "vpt_deep"
+                                     f"method={method}", "n_prompts=2", "epochs=1", "run_name=vpt"))
+    assert result["method"] == method
     assert (tmp_path / "vpt" / "results.json").exists()
 
 

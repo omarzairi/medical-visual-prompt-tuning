@@ -1,0 +1,7 @@
+# VPT-Shallow baseline for the prompt ablation: same setup as vpt_deep_multitask.yaml, but the prompts
+# enter only once, before block 0. Runs once the ChestX-ray14 and BraTS2020 loaders exist.
+base: base.yaml
+method: vpt_shallow
+tasks: [chestxray14, brats2020, ham10000]
+n_prompts: 10
+epochs: 30
