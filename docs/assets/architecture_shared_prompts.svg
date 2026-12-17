@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="780" viewBox="0 0 1000 780" font-family="'Segoe UI', Helvetica, Arial, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+  <title>Architecture: a frozen ViT-B/16 adapted to three medical tasks with shared and task-specific visual prompts (VPT-Deep)</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#64748b"/>
+    </marker>
+    <linearGradient id="frozen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dbeafe"/>
+      <stop offset="1" stop-color="#bfdbfe"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1000" height="780" rx="20" fill="#ffffff"/>
+  <text x="500" y="40" font-size="21" font-weight="700" fill="#0f172a" text-anchor="middle">Frozen ViT-B/16 + shared and task-specific visual prompts (VPT-Deep)</text>
+
+  <!-- Row 1: inputs -->
+  <g font-size="15" text-anchor="middle">
+    <rect x="80" y="70" width="250" height="70" rx="12" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+    <text x="205" y="100" font-weight="600" fill="#9a3412">Chest X-ray</text>
+    <text x="205" y="124" font-size="13" fill="#78350f">grayscale → 3 channels</text>
+
+    <rect x="375" y="70" width="250" height="70" rx="12" fill="#f5f3ff" stroke="#a78bfa" stroke-width="2"/>
+    <text x="500" y="100" font-weight="600" fill="#5b21b6">Brain MRI slice</text>
+    <text x="500" y="124" font-size="13" fill="#4c1d95">FLAIR / T1ce / T2 as RGB</text>
+
+    <rect x="670" y="70" width="250" height="70" rx="12" fill="#fdf2f8" stroke="#f472b6" stroke-width="2"/>
+    <text x="795" y="100" font-weight="600" fill="#9d174d">Skin dermoscopy</text>
+    <text x="795" y="124" font-size="13" fill="#831843">RGB photograph</text>
+  </g>
+
+  <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)">
+    <path d="M205 140 L400 192"/>
+    <path d="M500 140 L500 190"/>
+    <path d="M795 140 L600 192"/>
+  </g>
+  <text x="560" y="172" font-size="13" fill="#64748b">224 × 224 × 3</text>
+
+  <!-- Row 2: patch embedding (frozen) -->
+  <rect x="270" y="194" width="460" height="52" rx="12" fill="url(#frozen)" stroke="#3b82f6" stroke-width="2"/>
+  <text x="500" y="226" font-size="15" fill="#1e3a8a" text-anchor="middle">Patch embedding (16 × 16) + positional embedding</text>
+  <path d="M500 246 L500 280" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Row 3: token sequence -->
+  <g>
+    <rect x="190" y="286" width="44" height="44" rx="8" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+    <text x="212" y="313" font-size="12" font-weight="700" fill="#334155" text-anchor="middle">CLS</text>
+
+    <rect x="252" y="286" width="44" height="44" rx="8" fill="#fde68a" stroke="#d97706" stroke-width="2"/>
+    <rect x="304" y="286" width="44" height="44" rx="8" fill="#fde68a" stroke="#d97706" stroke-width="2"/>
+    <rect x="356" y="286" width="44" height="44" rx="8" fill="#bbf7d0" stroke="#16a34a" stroke-width="2"/>
+    <text x="418" y="314" font-size="16" fill="#16a34a" text-anchor="middle">…</text>
+    <rect x="436" y="286" width="44" height="44" rx="8" fill="#bbf7d0" stroke="#16a34a" stroke-width="2"/>
+    <g font-size="13" fill="#166534" text-anchor="middle">
+      <text x="274" y="313" fill="#92400e">S₁</text><text x="326" y="313" fill="#92400e">Sₖ</text><text x="378" y="313">Pₜ₁</text><text x="458" y="313">Pₜₘ</text>
+    </g>
+
+    <rect x="508" y="286" width="44" height="44" rx="8" fill="#bfdbfe" stroke="#2563eb" stroke-width="2"/>
+    <rect x="560" y="286" width="44" height="44" rx="8" fill="#bfdbfe" stroke="#2563eb" stroke-width="2"/>
+    <rect x="612" y="286" width="44" height="44" rx="8" fill="#bfdbfe" stroke="#2563eb" stroke-width="2"/>
+    <text x="680" y="314" font-size="16" fill="#2563eb" text-anchor="middle">…</text>
+    <rect x="698" y="286" width="44" height="44" rx="8" fill="#bfdbfe" stroke="#2563eb" stroke-width="2"/>
+    <rect x="750" y="286" width="44" height="44" rx="8" fill="#bfdbfe" stroke="#2563eb" stroke-width="2"/>
+
+    <g font-size="13" text-anchor="middle">
+      <text x="212" y="352" fill="#475569">class token</text>
+      <text x="300" y="352" fill="#b45309">shared S (k)</text>
+      <text x="420" y="352" fill="#15803d">task Pₜ (m)</text>
+      <text x="366" y="370" font-size="12" fill="#475569">k + m = n tokens × 768 · trainable</text>
+      <text x="651" y="352" fill="#1d4ed8">196 patch tokens</text>
+    </g>
+  </g>
+  <path d="M500 376 L500 392" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Row 4: frozen encoder -->
+  <rect x="130" y="396" width="740" height="176" rx="16" fill="url(#frozen)" stroke="#2563eb" stroke-width="2"/>
+  <text x="500" y="426" font-size="17" font-weight="700" fill="#1e3a8a" text-anchor="middle">ViT-B/16 encoder · 12 transformer blocks · ~86M parameters · FROZEN</text>
+  <g>
+    <!-- 12 blocks, each fed with fresh task prompts -->
+    <g fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.5">
+      <rect x="168" y="456" width="40" height="72" rx="6"/><rect x="224" y="456" width="40" height="72" rx="6"/>
+      <rect x="280" y="456" width="40" height="72" rx="6"/><rect x="336" y="456" width="40" height="72" rx="6"/>
+      <rect x="392" y="456" width="40" height="72" rx="6"/><rect x="448" y="456" width="40" height="72" rx="6"/>
+      <rect x="504" y="456" width="40" height="72" rx="6"/><rect x="560" y="456" width="40" height="72" rx="6"/>
+      <rect x="616" y="456" width="40" height="72" rx="6"/><rect x="672" y="456" width="40" height="72" rx="6"/>
+      <rect x="728" y="456" width="40" height="72" rx="6"/><rect x="784" y="456" width="40" height="72" rx="6"/>
+    </g>
+    <g fill="#fbbf24" stroke="#b45309" stroke-width="1.2"><rect x="176" y="442" width="12" height="10" rx="2"/><rect x="232" y="442" width="12" height="10" rx="2"/><rect x="288" y="442" width="12" height="10" rx="2"/><rect x="344" y="442" width="12" height="10" rx="2"/><rect x="400" y="442" width="12" height="10" rx="2"/><rect x="456" y="442" width="12" height="10" rx="2"/><rect x="512" y="442" width="12" height="10" rx="2"/><rect x="568" y="442" width="12" height="10" rx="2"/><rect x="624" y="442" width="12" height="10" rx="2"/><rect x="680" y="442" width="12" height="10" rx="2"/><rect x="736" y="442" width="12" height="10" rx="2"/><rect x="792" y="442" width="12" height="10" rx="2"/></g>
+    <g fill="#4ade80" stroke="#15803d" stroke-width="1.2"><rect x="188" y="442" width="12" height="10" rx="2"/><rect x="244" y="442" width="12" height="10" rx="2"/><rect x="300" y="442" width="12" height="10" rx="2"/><rect x="356" y="442" width="12" height="10" rx="2"/><rect x="412" y="442" width="12" height="10" rx="2"/><rect x="468" y="442" width="12" height="10" rx="2"/><rect x="524" y="442" width="12" height="10" rx="2"/><rect x="580" y="442" width="12" height="10" rx="2"/><rect x="636" y="442" width="12" height="10" rx="2"/><rect x="692" y="442" width="12" height="10" rx="2"/><rect x="748" y="442" width="12" height="10" rx="2"/><rect x="804" y="442" width="12" height="10" rx="2"/></g>
+    <g font-size="12" fill="#1e3a8a" text-anchor="middle">
+      <text x="188" y="497">1</text><text x="244" y="497">2</text><text x="300" y="497">3</text><text x="356" y="497">4</text>
+      <text x="412" y="497">5</text><text x="468" y="497">6</text><text x="524" y="497">7</text><text x="580" y="497">8</text>
+      <text x="636" y="497">9</text><text x="692" y="497">10</text><text x="748" y="497">11</text><text x="804" y="497">12</text>
+    </g>
+    <g stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arrow)">
+      <path d="M208 492 L222 492"/><path d="M264 492 L278 492"/><path d="M320 492 L334 492"/><path d="M376 492 L390 492"/>
+      <path d="M432 492 L446 492"/><path d="M488 492 L502 492"/><path d="M544 492 L558 492"/><path d="M600 492 L614 492"/>
+      <path d="M656 492 L670 492"/><path d="M712 492 L726 492"/><path d="M768 492 L782 492"/>
+    </g>
+  </g>
+  <text x="500" y="554" font-size="13" fill="#15803d" text-anchor="middle">every block gets fresh prompts: shared ones (amber, trained by all 3 tasks) + the task's own (green)</text>
+
+  <!-- Row 5: CLS -> heads -->
+  <path d="M500 572 L500 600" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="430" y="604" width="140" height="36" rx="10" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+  <text x="500" y="627" font-size="14" font-weight="600" fill="#334155" text-anchor="middle">CLS token</text>
+  <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)">
+    <path d="M450 640 L215 670"/>
+    <path d="M500 640 L500 668"/>
+    <path d="M550 640 L785 670"/>
+  </g>
+  <g font-size="15" text-anchor="middle">
+    <rect x="80" y="672" width="250" height="64" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+    <text x="205" y="698" font-weight="700" fill="#14532d">Head 1 · ChestX-ray14</text>
+    <text x="205" y="720" font-size="13" fill="#166534">14 labels · sigmoid (multi-label)</text>
+
+    <rect x="375" y="672" width="250" height="64" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+    <text x="500" y="698" font-weight="700" fill="#14532d">Head 2 · BraTS2020</text>
+    <text x="500" y="720" font-size="13" fill="#166534">4 classes · softmax</text>
+
+    <rect x="670" y="672" width="250" height="64" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+    <text x="795" y="698" font-weight="700" fill="#14532d">Head 3 · HAM10000</text>
+    <text x="795" y="720" font-size="13" fill="#166534">7 classes · softmax</text>
+  </g>
+
+  <!-- Legend -->
+  <g font-size="13">
+    <rect x="70" y="752" width="16" height="16" rx="4" fill="#fde68a" stroke="#d97706" stroke-width="2"/>
+    <text x="94" y="765" fill="#334155">shared prompts (H2)</text>
+    <rect x="250" y="752" width="16" height="16" rx="4" fill="#bbf7d0" stroke="#16a34a" stroke-width="2"/>
+    <text x="274" y="765" fill="#334155">trainable: prompts + heads (&lt; 1%)</text>
+    <rect x="590" y="752" width="16" height="16" rx="4" fill="#bfdbfe" stroke="#2563eb" stroke-width="2"/>
+    <text x="614" y="765" fill="#334155">frozen: pretrained backbone</text>
+  </g>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYToyOTViMTcxYy02ZjI0LTQ0MDUtOGUyYS01NGIzNjgyNjUxZmQAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaJJ/uwLKv7l8j+BOyBbhc1cAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDoxMGIyM2FlMy0yYzVlLTQyMzEtYTQ0My0wOGQ0YzM4YTdhM2ZscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNooOtxEESYp5W1arunfbsaXAAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggsYF9lBLhzP0vRMj07JIiTcRUhlEygRvFElMCCK3lD5OkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaNHnyeFJ7G0BchwPgEdq4iUAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIHlFV4y5lKQaSs2zNQIPhWLBQ4ZQVzW9TzuRhTMPdoFKZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GSgKZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjI5NWIxNzFjLTZmMjQtNDQwNS04ZTJhLTU0YjM2ODI2NTFmZC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjNiMTdhZjU3LTQxMjctNDc4Zi04MjBkLWVlODlkYTIzOTcxMXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCxgX2UEuHM/S9EyPTskiJNxFSGUTKBG8USUwIIreUPk6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggWSVSHPI3CB5iXHjGOQkfJ9lTM4C452adEj9mzH1zLEiiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg19Of7jOX/yGU/QCE9SXZRiYfd9AHIvkSP50+RZKiGr50Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQERX4mSN0KjWPHd3+LRV72nbNgaS8OYD6GiVdhZdGg2K0HJUfCFPzgqFaUUH1enCEdcV5WvJlefj+B2lu05rQfU=</c2pa:manifest></metadata></svg>
