@@ -23,16 +23,33 @@ from models.base import DEFAULT_NUM_CLASSES, MultiTaskModel
 
 
 class VPTDeep(MultiTaskModel):
+    """`n_prompts` tokens per block: the first `n_shared_prompts` are shared by every task (trained by all
+    of them, so knowledge can move between tasks, hypothesis H2), the rest belong to the task.
+    `n_shared_prompts=0` (default) is plain VPT-Deep with fully separate prompts per task.
+    """
+
     def __init__(self, backbone: nn.Module, num_classes: Sequence[int] = DEFAULT_NUM_CLASSES,
-                 n_prompts: int = 10, init_range: float = 0.1):
+                 n_prompts: int = 10, init_range: float = 0.1, n_shared_prompts: int = 0):
         super().__init__(backbone, num_classes)
+        if not 0 <= n_shared_prompts <= n_prompts:
+            raise ValueError(f"n_shared_prompts must be between 0 and n_prompts={n_prompts}, got {n_shared_prompts}")
         self.n_prompts = n_prompts
+        self.n_shared_prompts = n_shared_prompts
         n_tasks, n_layers, dim = len(num_classes), len(backbone.blocks), backbone.embed_dim
+        n_task_prompts = n_prompts - n_shared_prompts
         # One Parameter per task (not one shared tensor): a task absent from the batch gets no gradient
         # at all, so AdamW's momentum and weight decay leave its prompts untouched.
         self.prompts = nn.ParameterList(
-            nn.Parameter(torch.empty(n_layers, n_prompts, dim).uniform_(-init_range, init_range))
+            nn.Parameter(torch.empty(n_layers, n_task_prompts, dim).uniform_(-init_range, init_range))
             for _ in range(n_tasks))
+        self.shared_prompts = (
+            nn.Parameter(torch.empty(n_layers, n_shared_prompts, dim).uniform_(-init_range, init_range))
+            if n_shared_prompts else None)
+
+    def block_prompts(self, task_id: int, layer: int) -> torch.Tensor:
+        """The (n_prompts, dim) tokens inserted before `layer`: shared ones first, then the task's."""
+        own = self.prompts[task_id][layer]
+        return own if self.shared_prompts is None else torch.cat([self.shared_prompts[layer], own])
 
     def features(self, x: torch.Tensor, task_id: int) -> torch.Tensor:
         vit = self.backbone
@@ -43,12 +60,11 @@ class VPTDeep(MultiTaskModel):
         x = vit.norm_pre(x)
         batch = x.shape[0]
         for i, block in enumerate(vit.blocks):
-            prompt = self.prompts[task_id][i].expand(batch, -1, -1)
+            prompt = self.block_prompts(task_id, i).expand(batch, -1, -1)
             rest = x[:, 1:] if i == 0 else x[:, 1 + self.n_prompts:]  # drop the previous block's prompts
             x = block(torch.cat([x[:, :1], prompt, rest], dim=1))
         x = vit.norm(x)
         return x[:, 0]
-
 
 class VPTShallow(MultiTaskModel):
     """VPT-Shallow: each task's prompts are inserted once, before block 0, and carried through every block.

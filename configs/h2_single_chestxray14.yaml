@@ -1,0 +1,5 @@
+# H2, single-task side for chestxray14: the same model as h2_multitask.yaml (5 shared + 5 own prompts
+# per block), trained on chestxray14 alone, so the "shared" prompts only ever see this task.
+#   python -m training.train --config configs/h2_single_chestxray14.yaml --set seed=42 run_name=h2_single_chestxray14_s42
+base: h2_multitask.yaml
+tasks: [chestxray14]

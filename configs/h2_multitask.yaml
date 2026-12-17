@@ -1,0 +1,12 @@
+# H2 (does training the 3 tasks together help each task?): the multi-task side.
+# VPT-Deep with 10 prompts per block: 5 shared by the 3 tasks + 5 per task. Compare with the three
+# h2_single_<task>.yaml runs, which use the same model, budget and seeds on one task each.
+#   python -m training.train --config configs/h2_multitask.yaml --set seed=42 run_name=h2_multi_s42
+# then seeds 43 and 44, and: python -m experiments.h2_multitask_vs_single --runs runs
+base: base.yaml
+method: vpt_deep
+tasks: [chestxray14, brats2020, ham10000]
+n_prompts: 10
+n_shared_prompts: 5
+epochs: 30
+max_steps_per_epoch: 100        # same number of updates per task as the single-task runs
