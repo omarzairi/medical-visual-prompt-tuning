@@ -55,3 +55,14 @@ def test_single_task_without_brackets_is_a_list():
     """`--set tasks=ham10000` (or `tasks: ham10000` in YAML) used to fail with "unknown task 'h'"."""
     cfg = load_config("configs/base.yaml", ["tasks=ham10000"])
     assert cfg.tasks == ["ham10000"]
+
+
+def test_full_finetune_config_has_a_small_backbone_rate():
+    cfg = load_config("configs/full_finetune_multitask.yaml")
+    assert cfg.method == "full_finetune" and cfg.backbone_lr == 1e-5 and cfg.lr == 1e-3
+    assert load_config("configs/base.yaml").backbone_lr is None
+
+
+def test_adapter_config():
+    cfg = load_config("configs/adapter_multitask.yaml", ["adapter_scale=1e-1"])
+    assert cfg.method == "adapter" and cfg.adapter_bottleneck == 64 and cfg.adapter_scale == 0.1
