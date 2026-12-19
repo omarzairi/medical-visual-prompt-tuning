@@ -5,7 +5,7 @@ import json
 import pytest
 import torch
 
-from training import train, train_adapter, train_prompt
+from training import train, train_adapter, train_baseline, train_prompt
 
 HAM_LP = "configs/ham10000_linear_probe.yaml"
 
@@ -42,6 +42,22 @@ def test_e2e_vpt_cpu(method, fake_ham_root, tmp_path):
                                      f"method={method}", "n_prompts=2", "epochs=1", "run_name=vpt"))
     assert result["method"] == method
     assert (tmp_path / "vpt" / "results.json").exists()
+
+
+def test_e2e_full_finetune_cpu(fake_ham_root, tmp_path):
+    result = train_baseline.main(_args(HAM_LP, fake_ham_root, tmp_path, "method=full_finetune",
+                                       "backbone_lr=1e-5", "epochs=1", "run_name=ft"))
+    assert result["params"]["trainable"] == result["params"]["total"]
+    state = torch.load(tmp_path / "ft" / "best.pt", map_location="cpu")
+    assert any(k.startswith("backbone.") for k in state)
+
+
+def test_e2e_adapter_cpu(fake_ham_root, tmp_path):
+    result = train_adapter.main(_args(HAM_LP, fake_ham_root, tmp_path, "method=adapter",
+                                      "adapter_bottleneck=8", "epochs=1", "run_name=ad"))
+    assert 0 < result["params"]["trainable"] < result["params"]["total"]
+    state = torch.load(tmp_path / "ad" / "best.pt", map_location="cpu")
+    assert state and all(k.startswith(("adapters.", "head.")) for k in state)
 
 
 def test_wrapper_rejects_wrong_method():

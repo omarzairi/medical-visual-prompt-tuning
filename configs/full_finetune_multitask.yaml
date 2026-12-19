@@ -1,0 +1,12 @@
+# Baseline 1 (H1): every ViT weight is trained, one backbone shared by the 3 tasks + one head per task.
+# Backbone at 1e-5 (pretrained features survive), heads at 1e-3; cosine schedule on both.
+# Expensive: ~86M trainable parameters, AMP on, batch 32, fewer epochs than VPT (it converges faster
+# and Kaggle sessions stop after 12 h). best.pt is ~330 MB.
+#   python -m training.train_baseline --config configs/full_finetune_multitask.yaml
+base: base.yaml
+method: full_finetune
+tasks: [chestxray14, brats2020, ham10000]
+lr: 1.0e-3
+backbone_lr: 1.0e-5
+batch_size: 32
+epochs: 10

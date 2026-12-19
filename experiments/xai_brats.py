@@ -38,7 +38,8 @@ def load_trained_model(run_dir: str | Path, device: torch.device | str = "cpu") 
     run_dir = Path(run_dir)
     cfg = Config(**json.loads((run_dir / "results.json").read_text(encoding="utf-8"))["config"])
     model = build_model(cfg.method, cfg.backbone, cfg.pretrained, cfg.image_size, n_prompts=cfg.n_prompts,
-                        n_shared_prompts=cfg.n_shared_prompts)
+                        n_shared_prompts=cfg.n_shared_prompts, adapter_bottleneck=cfg.adapter_bottleneck,
+                        adapter_scale=cfg.adapter_scale)
     state = torch.load(run_dir / "best.pt", map_location="cpu")
     missing_trained = [n for n, p in model.named_parameters() if p.requires_grad and n not in state]
     if missing_trained:

@@ -36,7 +36,10 @@ class Config:
     n_shared_prompts: int = 0                   # VPT-Deep: prompts per block shared by all tasks (H2)
     epochs: int = 20
     batch_size: int = 64
-    lr: float = 1e-3
+    lr: float = 1e-3                            # heads, prompts, adapters
+    backbone_lr: float | None = None            # full fine-tuning: rate of the backbone (e.g. 1e-5)
+    adapter_bottleneck: int = 64                # AdaptFormer: hidden size of each adapter
+    adapter_scale: float = 0.1                  # AdaptFormer: factor on the adapter output
     weight_decay: float = 1e-4
     num_workers: int = 2
     amp: bool = True                            # mixed precision, only used on CUDA
@@ -82,8 +85,8 @@ def load_config(path: str | Path, overrides: Sequence[str] = ()) -> Config:
             raise ValueError(f"override must look like key=value, got {item!r}")
         _merge(values, key.strip(), yaml.safe_load(raw))
     data_root = Config().data_root | {k: str(v) for k, v in values.pop("data_root", {}).items()}
-    for name in ("lr", "weight_decay"):  # YAML reads "1e-3" (no dot) as a string
-        if name in values:
+    for name in ("lr", "weight_decay", "backbone_lr", "adapter_scale"):  # YAML reads "1e-3" (no dot) as a string
+        if values.get(name) is not None:
             values[name] = float(values[name])
     if isinstance(values.get("tasks"), str):  # "tasks=ham10000" means ["ham10000"]
         values["tasks"] = [values["tasks"]]
