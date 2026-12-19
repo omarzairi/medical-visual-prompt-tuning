@@ -16,7 +16,7 @@ download them with the script in `data/download_datasets.py`.
 | **Terms** | No restrictions on use; attribution required (cite Wang et al. 2017, link the NIH site) | Research use; cite the BraTS papers listed on the data page | CC BY-NC 4.0 (non-commercial, attribution) |
 | **Split by** | patient (`Patient ID`) | patient | lesion (`lesion_id`) |
 | **Main metric** | mean AUC over the 14 labels | macro-F1, balanced accuracy | macro-F1, balanced accuracy |
-| **Loader** | `data/chestxray_loader.py` 🔲 | `data/brats_loader.py` 🔲 | `data/ham10000_loader.py` ✅ |
+| **Loader** | `data/chestxray_loader.py` 🔲 | `data/brats_loader.py` ✅ | `data/ham10000_loader.py` ✅ |
 
 ✅ implemented · 🔲 to build (the stub's docstring says exactly what to do)
 
@@ -86,6 +86,22 @@ Files land in `data/raw/<dataset>/` (git-ignored).
   falls inside the tumour).
 - Drop the top and bottom slices with no brain, and balance tumour vs. no-tumour slices.
 - Split by patient, never by slice. Read volumes with `nibabel`.
+- **Preprocess once** (the loader trains from 2D slices, not from NIfTI). `/kaggle/input` is
+  read-only, so write the slices to a writable folder and point the config at it:
+
+```bash
+python -m data.brats_loader --root /kaggle/input/brats20-dataset-training-validation \
+    --out /kaggle/working/brats2020          # images/, masks/, index.csv + data/splits/brats2020_split.csv
+python -m training.train --config configs/h2_single_brats2020.yaml \
+    --set data_root.brats2020=/kaggle/working/brats2020
+```
+
+- Each modality is z-scored per volume on brain voxels (nonzero in FLAIR, T1ce or T2), clipped to
+  [-5, 5], the brain rescaled to [1, 255]; the background stays 0. `index.csv` keeps the pixel count of
+  each tumour region per slice, so a new class definition only changes `label_from_counts`, with no
+  reprocessing.
+- Kaggle copy: the validation folders have no mask and are skipped; BraTS20_Training_355's mask is
+  named `W39_1998.09.19_Segm.nii` and is picked up; patients with missing files are skipped with a warning.
 
 ### HAM10000 (skin lesions)
 

@@ -147,7 +147,7 @@ medical-visual-prompt-tuning/
 │   ├── common.py             ✅ task registry (ids, classes) + image transforms
 │   ├── ham10000_loader.py    ✅ HAM10000 with lesion-level split and class weights
 │   ├── chestxray_loader.py   🔲 ChestX-ray14, multi-label, patient split
-│   ├── brats_loader.py       🔲 BraTS2020, 3D volumes → 2D slices, keeps masks
+│   ├── brats_loader.py       ✅ BraTS2020, 3D volumes → 2D slices, keeps masks, patient split
 │   └── splits/               frozen train/val/test splits (CSV)
 ├── models/
 │   ├── vit_backbone.py       ✅ frozen timm ViT-B/16
