@@ -1,0 +1,4 @@
+# Full fine-tuning on BraTS2020 alone: the reference run for H3 (experiments/xai_brats.py).
+#   python -m training.train_baseline --config configs/full_finetune_brats2020.yaml
+base: full_finetune_multitask.yaml
+tasks: [brats2020]
