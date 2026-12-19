@@ -87,13 +87,24 @@ def trainable_state(model: nn.Module) -> dict[str, torch.Tensor]:
     return {n: p.detach().cpu().clone() for n, p in model.named_parameters() if p.requires_grad}
 
 
+def param_groups(model: nn.Module, lr: float, backbone_lr: float | None = None) -> list[dict]:
+    """AdamW groups of the trainable parameters. With `backbone_lr`, trainable `backbone.*` weights (full
+    fine-tuning) get that rate and everything else (heads, prompts, adapters) gets `lr`; else one group."""
+    trainable = [(n, p) for n, p in model.named_parameters() if p.requires_grad]
+    if backbone_lr is None:
+        return [{"params": [p for _, p in trainable], "lr": lr}]
+    backbone = [p for n, p in trainable if n.startswith("backbone.")]
+    rest = [p for n, p in trainable if not n.startswith("backbone.")]
+    return [g for g in ({"params": rest, "lr": lr}, {"params": backbone, "lr": backbone_lr}) if g["params"]]
+
+
 def fit(cfg, model: nn.Module, train_loaders: dict[int, DataLoader], val_loaders: dict[int, DataLoader],
         class_weights: dict[int, torch.Tensor], tracker) -> dict:
     """Train for `cfg.epochs`, keep the best epoch's weights in the model and in `best.pt`."""
     device = next(model.parameters()).device
     use_amp = cfg.amp and device.type == "cuda"
-    params = [p for p in model.parameters() if p.requires_grad]
-    optimizer = torch.optim.AdamW(params, lr=cfg.lr, weight_decay=cfg.weight_decay)
+    optimizer = torch.optim.AdamW(param_groups(model, cfg.lr, cfg.backbone_lr), lr=cfg.lr,
+                                  weight_decay=cfg.weight_decay)
     steps_per_task = cfg.max_steps_per_epoch or min(len(loader) for loader in train_loaders.values())
     total_steps = max(1, cfg.epochs * steps_per_task * len(train_loaders))
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=total_steps)

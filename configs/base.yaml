@@ -16,7 +16,10 @@ n_shared_prompts: 0             # VPT-Deep: how many of them are shared by all t
 
 epochs: 20
 batch_size: 64
-lr: 1.0e-3                      # prompts / heads; full fine-tuning needs ~1e-5
+lr: 1.0e-3                      # heads, prompts, adapters
+backbone_lr: null               # full fine-tuning only: backbone rate (1e-5); null = same as lr
+adapter_bottleneck: 64          # AdaptFormer adapters: 768 -> 64 -> 768
+adapter_scale: 0.1
 weight_decay: 1.0e-4
 num_workers: 2
 amp: true                       # mixed precision on GPU (ignored on CPU)
