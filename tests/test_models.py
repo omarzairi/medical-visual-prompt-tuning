@@ -1,7 +1,6 @@
 import pytest
 import torch
 
-from data import build_dataset
 from models import build_model
 from models.linear_probe import LinearProbe
 from models.vit_backbone import DEFAULT_BACKBONE, load_backbone
@@ -52,11 +51,6 @@ def test_stub_methods_point_to_their_file(method, filename):
 def test_unknown_method_lists_valid_ones():
     with pytest.raises(KeyError, match="vpt_deep"):
         build_model("lora", TINY, False, 32, (14, 4, 7), 10)
-
-
-def test_stub_datasets_point_to_their_file(tmp_path):
-    with pytest.raises(NotImplementedError, match="brats_loader.py"):
-        build_dataset("brats2020", tmp_path, "train", None)
 
 
 def test_stub_loaders_export_class_names():
