@@ -21,4 +21,4 @@ def build_dataset(task: str, root: Path, split: str, transform: Callable | None,
         from data.chestxray_loader import ChestXray14Dataset
         return ChestXray14Dataset(Path(root), split, transform, split_csv=split_csv)
     from data.brats_loader import BraTS2020SliceDataset
-    return BraTS2020SliceDataset(Path(root), split, transform, split_csv=split_csv, seed=seed)
+    return BraTS2020SliceDataset(Path(root), split, transform, split_csv=split_csv)

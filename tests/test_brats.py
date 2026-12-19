@@ -197,6 +197,13 @@ def test_tumour_and_no_tumour_slices_are_balanced(processed_root):
         assert (labels > 0).sum() == (labels == 0).sum() > 0
 
 
+@pytest.mark.parametrize("split", ["train", "val", "test"])
+def test_run_seed_does_not_change_the_slices(processed_root, split):
+    slices = [build_dataset("brats2020", processed_root, split, None, seed=seed).df["slice_id"].tolist()
+              for seed in (42, 43)]
+    assert slices[0] == slices[1] and slices[0]
+
+
 def test_balance_keeps_all_slices_when_no_tumour_is_rarer():
     df = pd.DataFrame({"patient_id": "p", "z": range(4), "n_ncr": [0, 1, 1, 1], "n_ed": 0, "n_et": 0})
     assert len(balance_slices(df)) == 4

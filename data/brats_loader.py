@@ -69,6 +69,7 @@ CLIP = 5.0                                      # z-scores are clipped to [-CLIP
 DEFAULT_PROCESSED_ROOT = Path("data/processed/brats2020")
 DEFAULT_SPLIT_CSV = Path("data/splits/brats2020_split.csv")
 SPLITS = ("train", "val", "test")
+SELECTION_SEED = 42     # patient split and balancing sample: the same slices whatever the run seed
 
 
 # ---------------------------------------------------------------- labels
@@ -221,7 +222,7 @@ def load_index(root: Path) -> pd.DataFrame:
 # ---------------------------------------------------------------- split and balance
 
 def make_patient_split(patients: Sequence[str], val_frac: float = 0.15, test_frac: float = 0.15,
-                       seed: int = 42) -> pd.DataFrame:
+                       seed: int = SELECTION_SEED) -> pd.DataFrame:
     """One row per patient (patient_id, split); seeded, independent of the order of `patients`."""
     patients = sorted(set(patients))
     rest, test = train_test_split(patients, test_size=test_frac, random_state=seed)
@@ -230,7 +231,7 @@ def make_patient_split(patients: Sequence[str], val_frac: float = 0.15, test_fra
     return pd.DataFrame({"patient_id": patients, "split": [split[p] for p in patients]})
 
 
-def balance_slices(df: pd.DataFrame, seed: int = 42) -> pd.DataFrame:
+def balance_slices(df: pd.DataFrame, seed: int = SELECTION_SEED) -> pd.DataFrame:
     """Every tumour slice, plus a seeded sample of as many no-tumour slices (all of them if fewer)."""
     has_tumour = df[list(REGION_COLUMNS)].sum(axis=1) > 0
     n_tumour, no_tumour = int(has_tumour.sum()), df[~has_tumour]
@@ -242,10 +243,14 @@ def balance_slices(df: pd.DataFrame, seed: int = 42) -> pd.DataFrame:
 # ---------------------------------------------------------------- dataset
 
 class BraTS2020SliceDataset(Dataset):
-    """dataset[i] -> (FloatTensor[3, H, W], LongTensor label, 1). `root` is a preprocessed folder."""
+    """dataset[i] -> (FloatTensor[3, H, W], LongTensor label, 1). `root` is a preprocessed folder.
+
+    No run seed here on purpose: the split and the balanced slices use SELECTION_SEED, so runs with
+    different seeds train and evaluate on exactly the same slices.
+    """
 
     def __init__(self, root: Path, split: str, transform: Callable | None,
-                 split_csv: Path | None = None, seed: int = 42, balance: bool = True):
+                 split_csv: Path | None = None, balance: bool = True):
         if split not in SPLITS:
             raise ValueError(f"split must be one of {SPLITS}, got {split!r}")
         self.root = Path(root)
@@ -261,11 +266,11 @@ class BraTS2020SliceDataset(Dataset):
             if absent:
                 warnings.warn(f"{len(absent)} patients of {split_csv} are not in {root}, e.g. {sorted(absent)[0]}")
         else:
-            frozen = make_patient_split(sorted(patients), seed=seed)
+            frozen = make_patient_split(sorted(patients))
         df = index.merge(frozen, on="patient_id", how="inner")
         df = df[df["split"] == split]
         if balance:
-            df = balance_slices(df, seed)
+            df = balance_slices(df)
         self.df = df.reset_index(drop=True)
         self.df["label"] = [label_from_counts(*c) for c in self.df[list(REGION_COLUMNS)].itertuples(index=False)]
         self.transform = transform
