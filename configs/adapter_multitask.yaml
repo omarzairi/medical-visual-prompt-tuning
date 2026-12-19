@@ -1,0 +1,9 @@
+# Baseline 3 (H1): AdaptFormer adapters (768 -> 64 -> 768, scale 0.1) next to the MLP of every block,
+# one set per task, frozen ViT. Trained like VPT-Deep (same lr, epochs) so the two compare directly.
+#   python -m training.train_adapter --config configs/adapter_multitask.yaml
+base: base.yaml
+method: adapter
+tasks: [chestxray14, brats2020, ham10000]
+adapter_bottleneck: 64
+adapter_scale: 0.1
+epochs: 30

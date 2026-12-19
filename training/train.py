@@ -44,7 +44,9 @@ def main(argv: list[str] | None = None, allowed_methods: set[str] | None = None)
     set_seed(cfg.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    model = build_model(cfg.method, cfg.backbone, cfg.pretrained, cfg.image_size, n_prompts=cfg.n_prompts,n_shared_prompts=cfg.n_shared_prompts)
+    model = build_model(cfg.method, cfg.backbone, cfg.pretrained, cfg.image_size, n_prompts=cfg.n_prompts,
+                        n_shared_prompts=cfg.n_shared_prompts, adapter_bottleneck=cfg.adapter_bottleneck,
+                        adapter_scale=cfg.adapter_scale)
     model.to(device)
     data_cfg = timm.data.resolve_model_data_config(model.backbone)
     mean, std = data_cfg["mean"], data_cfg["std"]
