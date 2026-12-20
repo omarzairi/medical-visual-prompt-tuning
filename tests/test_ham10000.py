@@ -84,3 +84,13 @@ def test_split_csv_that_does_not_match_the_data_fails_loudly(fake_ham_root, tmp_
 def test_build_dataset_dispatches_to_ham(fake_ham_root):
     ds = build_dataset("ham10000", fake_ham_root, "test", TRANSFORM)
     assert ds[0][2] == 2
+
+
+def test_split_csv_can_be_written_from_the_metadata_alone(fake_ham_root, tmp_path):
+    """The split only needs HAM10000_metadata.csv, not the 3 GB of images."""
+    meta_only = tmp_path / "meta_only"
+    meta_only.mkdir()
+    (meta_only / "HAM10000_metadata.csv").write_bytes((fake_ham_root / "HAM10000_metadata.csv").read_bytes())
+    from_meta = pd.read_csv(write_split_csv(meta_only, tmp_path / "a.csv", seed=0))
+    from_images = pd.read_csv(write_split_csv(fake_ham_root, tmp_path / "b.csv", seed=0))
+    pd.testing.assert_frame_equal(from_meta, from_images)
