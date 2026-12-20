@@ -33,8 +33,11 @@ DEFAULT_SPLIT_CSV = Path("data/splits/ham10000_split.csv")
 SPLITS = ("train", "val", "test")
 
 
-def load_metadata(root: Path) -> pd.DataFrame:
-    """Metadata rows with two extra columns: `path` (image file) and `label` (index in HAM_CLASSES)."""
+def load_metadata(root: Path, require_images: bool = True) -> pd.DataFrame:
+    """Metadata rows with two extra columns: `path` (image file) and `label` (index in HAM_CLASSES).
+
+    With `require_images=False` only the CSV is read (no `path` column), which is enough for the split.
+    """
     root = Path(root)
     csv = next(root.rglob(METADATA_FILE), None) if root.exists() else None
     if csv is None:
@@ -44,12 +47,13 @@ def load_metadata(root: Path) -> pd.DataFrame:
             "to the folder that contains it."
         )
     df = pd.read_csv(csv)
-    paths = {p.stem: p for p in root.rglob("*.jpg")}
-    missing = set(df["image_id"]) - set(paths)
-    if missing:
-        raise FileNotFoundError(f"{len(missing)} images listed in {csv.name} are missing under {root}, "
-                                f"e.g. {sorted(missing)[0]}.jpg")
-    df["path"] = df["image_id"].map(paths)
+    if require_images:
+        paths = {p.stem: p for p in root.rglob("*.jpg")}
+        missing = set(df["image_id"]) - set(paths)
+        if missing:
+            raise FileNotFoundError(f"{len(missing)} images listed in {csv.name} are missing under {root}, "
+                                    f"e.g. {sorted(missing)[0]}.jpg")
+        df["path"] = df["image_id"].map(paths)
     df["label"] = df["dx"].map({dx: i for i, dx in enumerate(HAM_CLASSES)})
     return df
 
@@ -117,7 +121,7 @@ def build_ham10000(root: Path, split: str, transform: Callable | None, seed: int
 
 def write_split_csv(root: Path, out: Path = DEFAULT_SPLIT_CSV, seed: int = 42) -> Path:
     """Compute the lesion-level split once and save it, so the whole team trains on the same split."""
-    split = make_lesion_split(load_metadata(root), seed=seed)
+    split = make_lesion_split(load_metadata(root, require_images=False), seed=seed)
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     split[["image_id", "lesion_id", "label", "split"]].to_csv(out, index=False)

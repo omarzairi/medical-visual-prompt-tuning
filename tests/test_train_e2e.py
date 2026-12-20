@@ -15,6 +15,7 @@ def _args(config, fake_ham_root, tmp_path, *extra):
     return ["--config", config, "--set",
             "backbone=vit_tiny_patch16_224", "pretrained=false", "image_size=32",
             "batch_size=8", "num_workers=0", "amp=true",  # amp must switch itself off on CPU
+            "splits_dir=null",  # synthetic data: never use the committed split files in data/splits/
             f"output_dir={tmp_path.as_posix()}", f"data_root.ham10000={fake_ham_root.as_posix()}",
             *extra]
 
