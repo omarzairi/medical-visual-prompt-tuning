@@ -170,7 +170,8 @@ medical-visual-prompt-tuning/
 │   ├── h2_multitask_vs_single.py  ✅ multi-task vs single-task table (H2)
 │   ├── xai_brats.py          ✅ BraTS heatmaps + tumour-overlap score (H3)
 │   ├── error_analysis.py     ✅ python -m experiments.error_analysis runs/<run_name>
-│   └── compare_methods.py    🔲 4 methods × 3 tasks results table
+│   ├── run_ablations.py      ✅ runs the H1 comparison or the BraTS ablations, one run at a time
+│   └── compare_methods.py    ✅ H1 table (4 methods × 3 tasks), ablation tables, both figures
 ├── notebooks/                00 Kaggle quickstart ✅ · 01 data exploration · 02 baselines · 03 prompt analysis
 ├── tests/                    pytest suite, runs offline on CPU in CI
 └── docs/                     subject PDF, dataset guide, contribution guide, figures
@@ -201,7 +202,10 @@ flowchart LR
 
 ## Results
 
-*To be filled with real runs.* Mean over 3 seeds, test split.
+*To be filled with real runs.* Mean over 3 seeds, test split. Trained with
+`python -m experiments.run_ablations --study h1` (and `--study ablation` for the BraTS ablations:
+prompt count, shallow vs deep, few-shot 1% / 10% / 100%); this table is written by
+`python -m experiments.compare_methods --runs runs`.
 
 | Method | Trainable params | ChestX-ray14<br/>mean AUC | BraTS2020<br/>macro-F1 | HAM10000<br/>macro-F1 | Train time | Peak GPU mem |
 |---|---|---|---|---|---|---|
