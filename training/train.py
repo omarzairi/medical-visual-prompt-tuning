@@ -4,7 +4,8 @@
     python -m training.train --config configs/ham10000_linear_probe.yaml --set method=vpt_deep n_prompts=10
 
 Writes `<output_dir>/<run_name>/`: `results.json` (test metrics, trainable parameters, time, GPU memory),
-`metrics.jsonl` (one line per epoch) and `best.pt` (only the trained tensors).
+`metrics.jsonl` (one line per epoch), `best.pt` (only the trained tensors) and `test_predictions.npz`
+(`<task>_logits` and `<task>_labels` of the test split, read by `experiments.error_analysis`).
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
+import numpy as np
 import timm
 import torch
 from torch.utils.data import DataLoader
@@ -73,7 +75,11 @@ def main(argv: list[str] | None = None, allowed_methods: set[str] | None = None)
 
     with EfficiencyMeter() as meter:
         best = fit(cfg, model, loaders["train"], loaders["val"], weights, tracker)
-    test_metrics = evaluate(model, loaders["test"], device)
+    predictions: dict = {}
+    test_metrics = evaluate(model, loaders["test"], device, predictions=predictions)
+    np.savez_compressed(tracker.run_dir / "test_predictions.npz",
+                        **{f"{task}_{key}": array for task, (logits, labels) in predictions.items()
+                           for key, array in (("logits", logits), ("labels", labels))})
 
     results = {
         "method": cfg.method,

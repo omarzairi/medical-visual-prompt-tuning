@@ -114,8 +114,11 @@ python -m training.train --config configs/h2_single_brats2020.yaml \
 - Several images show the same lesion: **split by `lesion_id`** (the loader does this).
 - The Kaggle copy contains the images twice (`HAM10000_images_part_*` and `ham10000_images_part_*`);
   the loader reads rows from the metadata CSV, so duplicates are harmless.
-- Freeze the split once: `python -m data.ham10000_loader --root data/raw/ham10000` writes
-  `data/splits/ham10000_split.csv`; commit that CSV so everyone uses the same split.
+- **The split is frozen** in `data/splits/ham10000_split.csv` (seed 42, by lesion, 70/15/15:
+  6,959 train / 1,529 val / 1,527 test images, no lesion in two splits). Training uses it
+  automatically, whatever `seed` the run has, so every method and seed is tested on the same images.
+  It was made from `HAM10000_metadata.csv` alone (the images are not needed):
+  `python -m data.ham10000_loader --root <folder with HAM10000_metadata.csv>`.
 
 ---
 

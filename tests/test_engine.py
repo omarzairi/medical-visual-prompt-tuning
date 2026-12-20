@@ -63,3 +63,28 @@ def test_param_groups_skip_frozen_backbone():
     model.backbone.requires_grad_(False)
     groups = param_groups(model, lr=1e-3, backbone_lr=1e-5)
     assert len(groups) == 1 and groups[0]["lr"] == 1e-3
+
+
+class _FixedLogits(torch.nn.Module):
+    """forward(x, task_id) -> the first 7 values of each image, as logits."""
+
+    def __init__(self):
+        super().__init__()
+        self.dummy = torch.nn.Parameter(torch.zeros(1))
+
+    def forward(self, x, task_id):
+        return x.flatten(1)[:, :7] + self.dummy
+
+
+def test_evaluate_can_return_the_predictions_in_dataset_order():
+    from training.engine import evaluate
+
+    images = torch.randn(10, 3, 4, 4)
+    labels = torch.arange(10) % 7
+    loader = DataLoader(TensorDataset(images, labels, torch.full((10,), 2)), batch_size=4)
+    predictions = {}
+    metrics = evaluate(_FixedLogits(), {2: loader}, torch.device("cpu"), predictions=predictions)
+    logits, y = predictions["ham10000"]
+    torch.testing.assert_close(torch.from_numpy(logits), images.flatten(1)[:, :7])
+    assert y.tolist() == labels.tolist()
+    assert set(metrics["ham10000"]) >= {"macro_f1", "accuracy"}

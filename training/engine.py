@@ -96,7 +96,10 @@ def primary_metric(task: TaskSpec) -> str:
 
 
 @torch.no_grad()
-def evaluate(model: nn.Module, loaders: dict[int, DataLoader], device: torch.device) -> dict[str, dict[str, float]]:
+def evaluate(model: nn.Module, loaders: dict[int, DataLoader], device: torch.device,
+             predictions: dict[str, tuple[np.ndarray, np.ndarray]] | None = None) -> dict[str, dict[str, float]]:
+    """Metrics per task name. If `predictions` is a dict, it also receives `{task: (logits, labels)}`
+    in the loader's order (unshuffled loaders: row i is dataset item i)."""
     model.eval()
     results = {}
     for task_id, loader in loaders.items():
@@ -105,8 +108,10 @@ def evaluate(model: nn.Module, loaders: dict[int, DataLoader], device: torch.dev
         for images, y, _ in loader:
             logits.append(model(images.to(device), task_id).float().cpu())
             labels.append(y)
-        results[task.name] = classification_metrics(torch.cat(logits).numpy(), torch.cat(labels).numpy(),
-                                                     multilabel=task.multilabel)
+        logits, labels = torch.cat(logits).numpy(), torch.cat(labels).numpy()
+        if predictions is not None:
+            predictions[task.name] = (logits, labels)
+        results[task.name] = classification_metrics(logits, labels, multilabel=task.multilabel)
     return results
 
 
