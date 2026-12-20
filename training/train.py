@@ -22,6 +22,7 @@ from torch.utils.data import DataLoader
 
 from data import build_dataset
 from data.common import build_transforms, get_task
+from data.few_shot import few_shot_subset
 from data.ham10000_loader import class_weights
 from evaluation.metrics import EfficiencyMeter, count_parameters
 from models import build_model
@@ -61,6 +62,8 @@ def main(argv: list[str] | None = None, allowed_methods: set[str] | None = None)
         for split in loaders:
             transform = build_transforms(cfg.image_size, mean, std, train=split == "train")
             ds = build_dataset(task.name, cfg.data_root[task.name], split, transform, split_csv, cfg.seed)
+            if split == "train":
+                ds = few_shot_subset(ds, task.name, cfg.train_fraction)   # val and test stay complete
             loaders[split][task.task_id] = DataLoader(
                 ds, batch_size=cfg.batch_size, shuffle=split == "train", num_workers=cfg.num_workers,
                 pin_memory=device.type == "cuda")

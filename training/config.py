@@ -46,6 +46,7 @@ class Config:
     amp: bool = True                            # mixed precision, only used on CUDA
     seed: int = 42
     max_steps_per_epoch: int | None = None      # batches per task per epoch (None: shortest loader)
+    train_fraction: float = 1.0                 # few-shot: share of training patients / lesions kept
     task_sampling: str = "equal"                # multi-task: equal | sqrt | proportional to dataset size
     task_loss_weights: dict[str, float] = field(default_factory=dict)  # multi-task: loss factor per task (1)
     output_dir: str = "runs"
@@ -89,7 +90,7 @@ def load_config(path: str | Path, overrides: Sequence[str] = ()) -> Config:
             raise ValueError(f"override must look like key=value, got {item!r}")
         _merge(values, key.strip(), yaml.safe_load(raw))
     data_root = Config().data_root | {k: str(v) for k, v in values.pop("data_root", {}).items()}
-    for name in ("lr", "weight_decay", "backbone_lr", "adapter_scale"):  # YAML reads "1e-3" (no dot) as a string
+    for name in ("lr", "weight_decay", "backbone_lr", "adapter_scale", "train_fraction"):  # YAML reads "1e-3" (no dot) as a string
         if values.get(name) is not None:
             values[name] = float(values[name])
     if isinstance(values.get("tasks"), str):  # "tasks=ham10000" means ["ham10000"]
@@ -101,6 +102,8 @@ def load_config(path: str | Path, overrides: Sequence[str] = ()) -> Config:
             raise KeyError(f"unknown task {task!r}; valid tasks: {', '.join(TASKS)}")
     if cfg.task_sampling not in SAMPLING_EXPONENT:
         raise KeyError(f"unknown task_sampling {cfg.task_sampling!r}; valid: {', '.join(SAMPLING_EXPONENT)}")
+    if not 0 < cfg.train_fraction <= 1:
+        raise ValueError(f"train_fraction must be in (0, 1], got {cfg.train_fraction}")
     if cfg.method not in METHODS:
         raise KeyError(f"unknown method {cfg.method!r}; valid methods: {', '.join(METHODS)}")
     return cfg
