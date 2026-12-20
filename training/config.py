@@ -21,6 +21,7 @@ import yaml
 from data.common import TASKS
 from models import METHODS
 from models.vit_backbone import DEFAULT_BACKBONE
+from training.engine import SAMPLING_EXPONENT
 
 
 @dataclass
@@ -45,6 +46,8 @@ class Config:
     amp: bool = True                            # mixed precision, only used on CUDA
     seed: int = 42
     max_steps_per_epoch: int | None = None      # batches per task per epoch (None: shortest loader)
+    task_sampling: str = "equal"                # multi-task: equal | sqrt | proportional to dataset size
+    task_loss_weights: dict[str, float] = field(default_factory=dict)  # multi-task: loss factor per task (1)
     output_dir: str = "runs"
     run_name: str | None = None                 # default: <method>_<tasks>
     wandb: bool = False
@@ -52,6 +55,7 @@ class Config:
 
 
 FIELDS = {f.name for f in fields(Config)}
+DICT_FIELDS = ("data_root", "task_loss_weights")  # keyed by task; also set one entry: data_root.ham10000=...
 
 
 def _merge(values: dict, key: str, value) -> None:
@@ -59,11 +63,11 @@ def _merge(values: dict, key: str, value) -> None:
     if head not in FIELDS:
         raise KeyError(f"unknown config key {head!r}; valid keys: {', '.join(sorted(FIELDS))}")
     if sub:
-        if head != "data_root":
-            raise KeyError(f"only data_root accepts a dotted key, got {key!r}")
-        values.setdefault("data_root", {})[sub] = value
-    elif head == "data_root":
-        values.setdefault("data_root", {}).update(value or {})
+        if head not in DICT_FIELDS:
+            raise KeyError(f"only {' and '.join(DICT_FIELDS)} accept a dotted key, got {key!r}")
+        values.setdefault(head, {})[sub] = value
+    elif head in DICT_FIELDS:
+        values.setdefault(head, {}).update(value or {})
     else:
         values[head] = value
 
@@ -90,10 +94,13 @@ def load_config(path: str | Path, overrides: Sequence[str] = ()) -> Config:
             values[name] = float(values[name])
     if isinstance(values.get("tasks"), str):  # "tasks=ham10000" means ["ham10000"]
         values["tasks"] = [values["tasks"]]
-    cfg = Config(**values, data_root=data_root)
-    for task in [*cfg.tasks, *cfg.data_root]:
+    loss_weights = {k: float(v) for k, v in values.pop("task_loss_weights", {}).items()}
+    cfg = Config(**values, data_root=data_root, task_loss_weights=loss_weights)
+    for task in [*cfg.tasks, *cfg.data_root, *cfg.task_loss_weights]:
         if task not in TASKS:
             raise KeyError(f"unknown task {task!r}; valid tasks: {', '.join(TASKS)}")
+    if cfg.task_sampling not in SAMPLING_EXPONENT:
+        raise KeyError(f"unknown task_sampling {cfg.task_sampling!r}; valid: {', '.join(SAMPLING_EXPONENT)}")
     if cfg.method not in METHODS:
         raise KeyError(f"unknown method {cfg.method!r}; valid methods: {', '.join(METHODS)}")
     return cfg

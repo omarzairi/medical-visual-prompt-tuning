@@ -68,3 +68,10 @@ def test_wrapper_rejects_wrong_method():
 def test_repeated_set_flags_are_all_kept():
     args = train.parse_args(["--config", HAM_LP, "--set", "epochs=1", "--set", "lr=0.1", "seed=3"])
     assert args.set == ["epochs=1", "lr=0.1", "seed=3"]
+
+
+def test_e2e_task_loss_weight_reaches_the_training_loop(fake_ham_root, tmp_path):
+    train.main(_args(HAM_LP, fake_ham_root, tmp_path, "epochs=1", "run_name=w0",
+                     "task_sampling=sqrt", "task_loss_weights.ham10000=0"))
+    epoch = json.loads((tmp_path / "w0" / "metrics.jsonl").read_text().splitlines()[0])
+    assert epoch["train_loss"] == 0.0

@@ -25,6 +25,8 @@ num_workers: 2
 amp: true                       # mixed precision on GPU (ignored on CPU)
 seed: 42
 max_steps_per_epoch: null       # batches per task per epoch; null = length of the shortest loader
+task_sampling: equal            # multi-task: share of batches per task: equal | sqrt | proportional (to size)
+task_loss_weights: {}           # multi-task: loss factor per task, e.g. {brats2020: 2.0}; missing = 1.0
 
 output_dir: runs
 run_name: null                  # default: <method>_<tasks>

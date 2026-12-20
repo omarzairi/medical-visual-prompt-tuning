@@ -32,29 +32,63 @@ def set_seed(seed: int) -> None:
     torch.cuda.manual_seed_all(seed)
 
 
-def round_robin(loaders: dict[int, DataLoader], steps_per_task: int | None = None) -> Iterator[tuple[int, tuple]]:
-    """Yield `(task_id, batch)` alternating tasks: t0, t1, t2, t0, ...
+SAMPLING_EXPONENT = {"equal": 0.0, "sqrt": 0.5, "proportional": 1.0}
 
-    Each task contributes `steps_per_task` batches (default: the length of the shortest loader), so a big
-    dataset cannot dominate; a loader that runs out restarts.
+
+def task_schedule(sizes: dict[int, int], steps_per_task: int, sampling: str = "equal") -> list[int]:
+    """The order of tasks for one epoch of multi-task training.
+
+    The epoch always has `steps_per_task * n_tasks` batches, whatever the strategy, so strategies cost the
+    same compute. They differ in how the batches are shared, in proportion to `size ** exponent`:
+    `equal` (0: same number per task), `sqrt` (0.5) or `proportional` (1: big datasets get more).
+    Every task gets at least one batch, and each task's batches are spread evenly over the epoch.
+    """
+    if sampling not in SAMPLING_EXPONENT:
+        raise ValueError(f"unknown sampling {sampling!r}; valid: {', '.join(SAMPLING_EXPONENT)}")
+    tasks = sorted(sizes)
+    total = steps_per_task * len(tasks)
+    weights = np.array([max(sizes[t], 1) ** SAMPLING_EXPONENT[sampling] for t in tasks], dtype=float)
+    ideal = weights / weights.sum() * total
+    counts = np.floor(ideal).astype(int)
+    for i in np.argsort(-(ideal - counts), kind="stable")[: total - counts.sum()]:  # largest remainders
+        counts[i] += 1
+    for i in np.nonzero(counts == 0)[0]:  # a tiny task still gets one batch, taken from the biggest
+        counts[counts.argmax()] -= 1
+        counts[i] = 1
+    # Smooth weighted round-robin: deterministic, and with equal counts it is plain t0, t1, t2, t0, ...
+    current, schedule = np.zeros(len(tasks)), []
+    for _ in range(total):
+        current += counts
+        pick = int(current.argmax())
+        current[pick] -= total
+        schedule.append(tasks[pick])
+    return schedule
+
+
+def round_robin(loaders: dict[int, DataLoader], steps_per_task: int | None = None,
+                sampling: str = "equal") -> Iterator[tuple[int, tuple]]:
+    """Yield `(task_id, batch)` following `task_schedule`: with `equal` sampling t0, t1, t2, t0, ...
+
+    `steps_per_task` defaults to the length of the shortest loader, so with `equal` sampling a big dataset
+    cannot dominate; a loader that runs out restarts.
     """
     steps = steps_per_task or min(len(loader) for loader in loaders.values())
     iterators = {t: iter(loader) for t, loader in loaders.items()}
-    for _ in range(steps):
-        for t in sorted(loaders):
-            try:
-                batch = next(iterators[t])
-            except StopIteration:
-                iterators[t] = iter(loaders[t])
-                batch = next(iterators[t])
-            yield t, batch
+    for t in task_schedule({t: len(loader) for t, loader in loaders.items()}, steps, sampling):
+        try:
+            batch = next(iterators[t])
+        except StopIteration:
+            iterators[t] = iter(loaders[t])
+            batch = next(iterators[t])
+        yield t, batch
 
 
 def compute_loss(logits: torch.Tensor, labels: torch.Tensor, task: TaskSpec,
-                 class_weight: torch.Tensor | None = None) -> torch.Tensor:
+                 class_weight: torch.Tensor | None = None, task_weight: float = 1.0) -> torch.Tensor:
+    """BCE for the multi-label task, (class-weighted) cross-entropy otherwise, times `task_weight`."""
     if task.multilabel:
-        return F.binary_cross_entropy_with_logits(logits, labels.float())
-    return F.cross_entropy(logits, labels, weight=class_weight)
+        return task_weight * F.binary_cross_entropy_with_logits(logits, labels.float())
+    return task_weight * F.cross_entropy(logits, labels, weight=class_weight)
 
 
 def primary_metric(task: TaskSpec) -> str:
@@ -115,11 +149,13 @@ def fit(cfg, model: nn.Module, train_loaders: dict[int, DataLoader], val_loaders
     for epoch in range(1, cfg.epochs + 1):
         model.train()
         losses = []
-        for task_id, (images, labels, _) in round_robin(train_loaders, steps_per_task):
+        for task_id, (images, labels, _) in round_robin(train_loaders, steps_per_task, cfg.task_sampling):
             images, labels = images.to(device, non_blocking=True), labels.to(device, non_blocking=True)
             with torch.autocast(device_type=device.type, enabled=use_amp):
                 logits = model(images, task_id)
-            loss = compute_loss(logits.float(), labels, TASK_BY_ID[task_id], weights.get(task_id))
+            task = TASK_BY_ID[task_id]
+            loss = compute_loss(logits.float(), labels, task, weights.get(task_id),
+                                task_weight=cfg.task_loss_weights.get(task.name, 1.0))
             optimizer.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.step(optimizer)

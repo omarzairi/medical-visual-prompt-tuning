@@ -66,3 +66,24 @@ def test_full_finetune_config_has_a_small_backbone_rate():
 def test_adapter_config():
     cfg = load_config("configs/adapter_multitask.yaml", ["adapter_scale=1e-1"])
     assert cfg.method == "adapter" and cfg.adapter_bottleneck == 64 and cfg.adapter_scale == 0.1
+
+
+def test_multitask_sampling_and_loss_weights_from_overrides():
+    cfg = load_config(HAM_LP, ["task_sampling=sqrt", "task_loss_weights.ham10000=2", "task_loss_weights.brats2020=0.5"])
+    assert cfg.task_sampling == "sqrt"
+    assert cfg.task_loss_weights == {"ham10000": 2.0, "brats2020": 0.5}
+
+
+def test_defaults_are_equal_sampling_and_no_loss_weights():
+    cfg = load_config(HAM_LP)
+    assert cfg.task_sampling == "equal" and cfg.task_loss_weights == {}
+
+
+def test_unknown_sampling_fails_loudly():
+    with pytest.raises(KeyError, match="proportional"):
+        load_config(HAM_LP, ["task_sampling=random"])
+
+
+def test_loss_weight_for_unknown_task_fails_loudly():
+    with pytest.raises(KeyError, match="unknown task"):
+        load_config(HAM_LP, ["task_loss_weights.skin=2"])
