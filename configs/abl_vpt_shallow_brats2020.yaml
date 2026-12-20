@@ -1,0 +1,3 @@
+# Ablation, shallow vs deep: VPT-Shallow with the same 10 prompts and budget as abl_vpt_deep_brats2020.yaml.
+base: abl_vpt_deep_brats2020.yaml
+method: vpt_shallow

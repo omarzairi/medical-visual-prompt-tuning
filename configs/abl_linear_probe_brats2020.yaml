@@ -1,0 +1,4 @@
+# Few-shot ablation: linear probe on BraTS2020, same budget as abl_vpt_deep_brats2020.yaml
+# (30 epochs x 100 steps); train_fraction is set per run by experiments/run_ablations.py.
+base: abl_vpt_deep_brats2020.yaml
+method: linear_probe
