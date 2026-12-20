@@ -11,6 +11,7 @@ and the result is NaN only if no class can be scored. Small validation splits hi
 from __future__ import annotations
 
 import math
+import re
 import time
 import warnings
 
@@ -58,6 +59,29 @@ def classification_metrics(logits, labels, multilabel: bool) -> dict[str, float]
 def count_parameters(model: nn.Module) -> dict:
     total = sum(p.numel() for p in model.parameters())
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    return {"trainable": trainable, "total": total, "trainable_pct": 100.0 * trainable / max(total, 1)}
+
+
+# Per-task modules: head.heads.<t>, prompts.<t> (VPT), adapters.<t> (AdaptFormer). Anything else (backbone,
+# shared prompts) serves every task.
+_TASK_PARAM = re.compile(r"^(?:head\.heads|prompts|adapters)\.(\d+)(?:\.|$)")
+
+
+def count_task_parameters(model: nn.Module, task_ids) -> dict:
+    """`count_parameters` restricted to what the tasks in `task_ids` use.
+
+    Every model builds heads, prompts and adapters for all 3 tasks, so a single-task run would report
+    the other tasks' (untouched) modules as trainable. Here they are left out of both counts; shared
+    weights (backbone, shared prompts) are kept, and count as trainable only when they are.
+    """
+    task_ids = {int(t) for t in task_ids}
+    trainable = total = 0
+    for name, p in model.named_parameters():
+        match = _TASK_PARAM.match(name)
+        if match is not None and int(match.group(1)) not in task_ids:
+            continue
+        total += p.numel()
+        trainable += p.numel() if p.requires_grad else 0
     return {"trainable": trainable, "total": total, "trainable_pct": 100.0 * trainable / max(total, 1)}
 
 

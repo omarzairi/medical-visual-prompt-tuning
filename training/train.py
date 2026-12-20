@@ -24,7 +24,7 @@ from data import build_dataset
 from data.common import build_transforms, get_task
 from data.few_shot import few_shot_subset
 from data.ham10000_loader import class_weights
-from evaluation.metrics import EfficiencyMeter, count_parameters
+from evaluation.metrics import EfficiencyMeter, count_parameters, count_task_parameters
 from models import build_model
 from training.config import load_config
 from training.engine import evaluate, fit, set_seed
@@ -90,6 +90,7 @@ def main(argv: list[str] | None = None, allowed_methods: set[str] | None = None)
         "config": asdict(cfg),
         "test_metrics": test_metrics,
         "params": params,
+        "params_trained_tasks": count_task_parameters(model, [get_task(t).task_id for t in cfg.tasks]),
         "train_seconds": meter.seconds,
         "peak_gpu_mb": meter.peak_gpu_mb,
         **best,
