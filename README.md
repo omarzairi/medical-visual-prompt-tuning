@@ -146,7 +146,7 @@ medical-visual-prompt-tuning/
 │   ├── download_datasets.py  ✅ Kaggle download for the three datasets
 │   ├── common.py             ✅ task registry (ids, classes) + image transforms
 │   ├── ham10000_loader.py    ✅ HAM10000 with lesion-level split and class weights
-│   ├── chestxray_loader.py   🔲 ChestX-ray14, multi-label, patient split
+│   ├── chestxray_loader.py   ✅ ChestX-ray14, multi-label, patient split
 │   ├── brats_loader.py       ✅ BraTS2020, 3D volumes → 2D slices, keeps masks, patient split
 │   └── splits/               frozen train/val/test splits (CSV)
 ├── models/
@@ -164,8 +164,12 @@ medical-visual-prompt-tuning/
 │   └── train_baseline.py · train_prompt.py · train_adapter.py   ✅ method-specific entry points
 ├── evaluation/
 │   ├── metrics.py            ✅ accuracy, balanced acc., macro-F1, AUC, params, time, GPU memory
-│   └── interpretability.py   🔲 attention rollout, Grad-CAM, tumour-mask overlap score
+│   ├── interpretability.py   ✅ attention rollout, Grad-CAM, tumour-mask overlap score
+│   └── error_analysis.py     ✅ confusion matrices, per-class scores, most confident mistakes
 ├── experiments/
+│   ├── h2_multitask_vs_single.py  ✅ multi-task vs single-task table (H2)
+│   ├── xai_brats.py          ✅ BraTS heatmaps + tumour-overlap score (H3)
+│   ├── error_analysis.py     ✅ python -m experiments.error_analysis runs/<run_name>
 │   └── compare_methods.py    🔲 4 methods × 3 tasks results table
 ├── notebooks/                00 Kaggle quickstart ✅ · 01 data exploration · 02 baselines · 03 prompt analysis
 ├── tests/                    pytest suite, runs offline on CPU in CI

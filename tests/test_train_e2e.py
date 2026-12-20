@@ -2,6 +2,7 @@
 
 import json
 
+import numpy as np
 import pytest
 import torch
 
@@ -29,6 +30,9 @@ def test_e2e_linear_probe_cpu(fake_ham_root, tmp_path):
     assert 0 < result["params"]["trainable"] < result["params"]["total"]
     assert result["train_seconds"] > 0
     assert len((run_dir / "metrics.jsonl").read_text().splitlines()) == 2
+    with np.load(run_dir / "test_predictions.npz") as predictions:  # input of experiments.error_analysis
+        n_test = len(predictions["ham10000_labels"])
+        assert n_test > 0 and predictions["ham10000_logits"].shape == (n_test, 7)
 
 
 def test_checkpoint_holds_only_trainable_tensors(fake_ham_root, tmp_path):
