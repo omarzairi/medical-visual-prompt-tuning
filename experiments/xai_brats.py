@@ -6,7 +6,10 @@ pixels inside the tumour mask (`mask_overlap_score`). Writes one CSV row per (ru
 mean and std per run, and saves a figure grid: image | mask | rollout and Grad-CAM of each run.
 
     python -m experiments.xai_brats --runs runs/full_finetune_brats2020 runs/vpt_deep_brats2020 \
-        --data-root /kaggle/input/brats20-dataset-training-validation --n-slices 200
+                --data-root /kaggle/working/brats2020 --n-slices 200
+
+`--data-root` is the preprocessed BraTS2020 folder that holds `index.csv` (the output of
+`python -m data.brats_loader --out`, or Arij's Kaggle dataset), not the raw BraTS download.
 
 Needs `BraTS2020SliceDataset.mask(i)`: the tumour mask of slice i, shape (H, W), aligned with the image
 (nonzero = tumour). The overlap score resizes the heatmap to the mask, so a 240x240 mask is fine.
@@ -115,7 +118,8 @@ def save_figure(models: dict[str, torch.nn.Module], dataset, indices: list[int],
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="H3 on BraTS: heatmap overlap with tumour masks.")
     parser.add_argument("--runs", nargs="+", type=Path, required=True, help="run folders trained on brats2020")
-    parser.add_argument("--data-root", type=Path, required=True)
+    parser.add_argument("--data-root", type=Path, required=True,
+                        help="preprocessed BraTS2020 folder (output of python -m data.brats_loader --out)")
     parser.add_argument("--split-csv", type=Path, default=Path("data/splits/brats2020_split.csv"))
     parser.add_argument("--n-slices", type=int, default=200)
     parser.add_argument("--n-figure", type=int, default=6, help="slices shown in the figure")
