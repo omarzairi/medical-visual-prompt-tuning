@@ -50,10 +50,22 @@ def test_h1_runs_are_three_task_runs():
     configs = {r.name: _config(r) for r in h1_runs()}
     assert {n: c.method for n, c in configs.items()} == {
         "h1_linear_probe": "linear_probe", "h1_adapter": "adapter",
-        "h1_full_finetune": "full_finetune", "h1_vpt_deep": "vpt_deep"}
+        "h1_full_finetune": "full_finetune", "h2_multi": "vpt_deep"}
     assert all(c.tasks == ["chestxray14", "brats2020", "ham10000"] for c in configs.values())
-    vpt = configs["h1_vpt_deep"]
+    vpt = configs["h2_multi"]
     assert (vpt.n_prompts, vpt.n_shared_prompts) == (10, 5)
+
+
+def test_vpt_deep_of_h1_is_the_h2_multitask_run(tmp_path):
+    """Same name and config as H2's run (configs/h2_multitask.yaml), so it is trained once and skipped after."""
+    names = [r.name for r in plan("h1", [42, 43])]
+    assert "h2_multi_s42" in names and "h2_multi_s43" in names
+    assert not any(n.startswith("h1_vpt") for n in names)
+    (tmp_path / "h2_multi_s42").mkdir()
+    (tmp_path / "h2_multi_s42" / "results.json").write_text("{}")
+    summary = run_all([r for r in plan("h1", [42]) if r.name == "h2_multi_s42"], tmp_path,
+                      runner=lambda cmd: pytest.fail("must not retrain"))
+    assert summary["skipped"] == ["h2_multi_s42"]
 
 
 def test_plan_names_seeds_and_filter():
@@ -61,7 +73,7 @@ def test_plan_names_seeds_and_filter():
     assert len(runs) == 2 * len(ABLATION_NAMES)
     assert all(r.name.startswith("abl_") and r.name.endswith(("_s42", "_s43")) for r in runs)
     assert _config(runs[-1]).seed == 43
-    assert [r.name for r in plan("h1", [7], only=["vpt"])] == ["h1_vpt_deep_s7"]
+    assert [r.name for r in plan("h1", [7], only=["adapter"])] == ["h1_adapter_s7"]
     with pytest.raises(ValueError, match="h1"):
         plan("h3", [42])
 

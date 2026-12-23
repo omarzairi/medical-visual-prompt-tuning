@@ -4,7 +4,7 @@ Reads `runs/*/results.json` (written by `training/train.py`; the runs come from
 `experiments/run_ablations.py`). Values are only ever read from runs: a missing run is "—" in the
 markdown tables and empty in the CSV files, never filled in.
 
-H1 (`h1_*` runs): `build_results_table` -> one row per (method, task): main metric (mean AUC for
+H1 (`h1_*` runs, plus H2's `h2_multi_*` runs as the VPT-Deep row): `build_results_table` -> one row per (method, task): main metric (mean AUC for
 ChestX-ray14, macro-F1 otherwise) as mean, std and number of seeds, the other metrics, trainable
 parameters of the trained tasks and their %, train time, peak GPU memory, and the % of full
 fine-tuning's main metric reached. The figure that answers H1 ("VPT reaches ~95% of full
@@ -34,6 +34,7 @@ from experiments.run_ablations import PROMPT_COUNTS, TRAIN_FRACTIONS
 from training.engine import primary_metric
 
 H1_METHODS = ("full_finetune", "linear_probe", "adapter", "vpt_deep")      # README order
+H1_PREFIXES = ("h1_", "h2_multi_")      # VPT-Deep of H1 is H2's multi-task run (5 shared + 5 own prompts)
 LABELS = {"full_finetune": "Full fine-tuning", "linear_probe": "Linear probing",
           "adapter": "Adapters (AdaptFormer)", "vpt_deep": "VPT-Deep (ours)", "vpt_shallow": "VPT-Shallow"}
 METRICS = ("mean_auc", "macro_f1", "accuracy", "balanced_accuracy", "auc")
@@ -50,8 +51,8 @@ MISSING = "—"
 
 # ---------------------------------------------------------------- reading runs
 
-def load_runs(runs_dir: str | Path = "runs", prefix: str = "h1_") -> pd.DataFrame:
-    """One row per (run, task) for runs whose folder name starts with `prefix`."""
+def load_runs(runs_dir: str | Path = "runs", prefix: str | tuple[str, ...] = H1_PREFIXES) -> pd.DataFrame:
+    """One row per (run, task) for runs whose folder name starts with `prefix` (one or several)."""
     rows = []
     for path in sorted(Path(runs_dir).glob("*/results.json")):
         if not path.parent.name.startswith(prefix):
@@ -88,7 +89,8 @@ def _aggregate(runs: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
 
 # ---------------------------------------------------------------- H1
 
-def build_results_table(runs_dir: str | Path = "runs", prefix: str = "h1_") -> pd.DataFrame:
+def build_results_table(runs_dir: str | Path = "runs",
+                        prefix: str | tuple[str, ...] = H1_PREFIXES) -> pd.DataFrame:
     """One row per (method, task) of the H1 grid, mean / std / number of seeds; missing runs are NaN."""
     runs = load_runs(runs_dir, prefix)
     methods = [*H1_METHODS, *sorted(set(runs["method"].dropna()) - set(H1_METHODS))]

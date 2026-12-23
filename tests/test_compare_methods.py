@@ -30,16 +30,17 @@ def h1_runs(tmp_path):
     for seed, shift in ((42, 0.0), (43, 0.02)):
         _run(tmp_path, f"h1_full_finetune_s{seed}", "full_finetune", seed, [0.80 + shift, 0.70 + shift, 0.60 + shift],
              trainable=86_000_000)
-        _run(tmp_path, f"h1_vpt_deep_s{seed}", "vpt_deep", seed, [0.76 + shift, 0.70 + shift, 0.54 + shift])
+        _run(tmp_path, f"h2_multi_s{seed}", "vpt_deep", seed, [0.76 + shift, 0.70 + shift, 0.54 + shift])
     _run(tmp_path, "h1_linear_probe_s42", "linear_probe", 42, [0.70, 0.50, 0.40], trainable=20_000)
-    _run(tmp_path, "vpt_deep_ham10000", "vpt_deep", 42, [0.99], tasks=["ham10000"])        # not h1_: ignored
+    _run(tmp_path, "vpt_deep_ham10000", "vpt_deep", 42, [0.99], tasks=["ham10000"])        # not H1: ignored
+    _run(tmp_path, "h2_single_ham10000_s42", "vpt_deep", 42, [0.99], tasks=["ham10000"])   # H2 single: ignored
     return tmp_path
 
 
 def test_results_table_means_std_and_seeds(h1_runs):
     table = build_results_table(h1_runs).set_index(["method", "task"])
     assert len(table) == 4 * 3
-    vpt = table.loc[("vpt_deep", "chestxray14")]
+    vpt = table.loc[("vpt_deep", "chestxray14")]                # from the h2_multi_s42 / s43 runs only
     assert vpt["metric"] == "mean_auc" and vpt["n_seeds"] == 2
     assert vpt["value_mean"] == pytest.approx(0.77) and vpt["value_std"] == pytest.approx(0.0141, abs=1e-4)
     assert table.loc[("vpt_deep", "brats2020"), "metric"] == "macro_f1"

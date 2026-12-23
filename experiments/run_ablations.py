@@ -3,11 +3,11 @@
     python -m experiments.run_ablations --study ablation --dry-run          # list the runs, train nothing
     python -m experiments.run_ablations --study ablation --seeds 42 43 44 \
         --data-root brats2020=/kaggle/working/brats2020 --output-dir /kaggle/working/runs
-    python -m experiments.run_ablations --study h1 --seeds 42 --only h1_vpt_deep \
+    python -m experiments.run_ablations --study h1 --seeds 42 --only h1_adapter \
         --data-root chestxray14=... brats2020=... ham10000=...
 
-- h1: one 3-task run per method (linear probe, adapters, full fine-tuning, VPT-Deep with 5 shared +
-  5 own prompts), named h1_<method>_s<seed>.
+- h1: one 3-task run per method: h1_linear_probe, h1_adapter, h1_full_finetune (_s<seed>), and for
+  VPT-Deep (5 shared + 5 own prompts) H2's multi-task run h2_multi_s<seed>, which is not trained twice.
 - ablation (BraTS2020 only, no shared prompts): VPT-Deep with 1/5/10/50 prompts, VPT-Shallow with 10,
   and train_fraction 0.01/0.1/1.0 for VPT-Deep (10 prompts), the linear probe and full fine-tuning.
   VPT-Deep / 10 prompts / 100% is one run used by both studies. Named abl_..._s<seed>.
@@ -40,7 +40,9 @@ H1_CONFIGS = {          # run name prefix -> config (reused from the baselines a
     "h1_linear_probe": "configs/linear_probe_multitask.yaml",
     "h1_adapter": "configs/adapter_multitask.yaml",
     "h1_full_finetune": "configs/full_finetune_multitask.yaml",
-    "h1_vpt_deep": "configs/h2_multitask.yaml",               # 5 shared + 5 own prompts per block
+    # VPT-Deep (5 shared + 5 own prompts) is H2's multi-task run itself, not a copy of it: skipped if
+    # H2 already trained it, and the H1 table reads it under this name.
+    "h2_multi": "configs/h2_multitask.yaml",
 }
 ABLATION_CONFIGS = {
     "vpt_deep": "configs/abl_vpt_deep_brats2020.yaml",

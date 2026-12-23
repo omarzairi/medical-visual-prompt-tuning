@@ -205,7 +205,10 @@ flowchart LR
 *To be filled with real runs.* Mean over 3 seeds, test split. Trained with
 `python -m experiments.run_ablations --study h1` (and `--study ablation` for the BraTS ablations:
 prompt count, shallow vs deep, few-shot 1% / 10% / 100%); this table is written by
-`python -m experiments.compare_methods --runs runs`.
+`python -m experiments.compare_methods --runs runs`. The VPT-Deep row is H2's multi-task run
+(`h2_multi_s<seed>`, 5 shared + 5 own prompts), not a separate H1 run. Full fine-tuning gets fewer
+updates than the other methods because it costs much more per step (10 epochs at batch 32 instead of
+30): in the ablations, 1,000 updates against 3,000.
 
 | Method | Trainable params | ChestX-ray14<br/>mean AUC | BraTS2020<br/>macro-F1 | HAM10000<br/>macro-F1 | Train time | Peak GPU mem |
 |---|---|---|---|---|---|---|
