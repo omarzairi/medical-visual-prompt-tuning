@@ -174,6 +174,7 @@ medical-visual-prompt-tuning/
 ├── experiments/
 │   ├── h2_multitask_vs_single.py  ✅ multi-task vs single-task table (H2)
 │   ├── xai_brats.py          ✅ BraTS heatmaps + tumour-overlap score (H3)
+│   ├── multitask_sampling.py ✅ multi-task balancing ablation: equal vs sqrt vs proportional
 │   ├── error_analysis.py     ✅ python -m experiments.error_analysis runs/<run_name>
 │   └── compare_methods.py    🔲 4 methods × 3 tasks results table
 ├── notebooks/                00 Kaggle quickstart ✅ · 01 data exploration · 02 baselines · 03 prompt analysis
