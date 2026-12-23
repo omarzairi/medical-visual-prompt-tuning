@@ -212,7 +212,7 @@ Each question has its configs and its analysis script. Final numbers use seeds 4
 
 | Question | Train | Analyse |
 |---|---|---|
-| **H1** methods | `configs/*_multitask.yaml`, one per method | `experiments/compare_methods.py` *(in progress)* |
+| **H1** methods | `configs/<method>_multitask.yaml` (`full_finetune`, `adapter`, `vpt_deep`, `vpt_shallow`) | `experiments/compare_methods.py` *(in progress)* |
 | **H2** multi-task vs. single-task | `configs/h2_multitask.yaml`, `configs/h2_single_<task>.yaml` | `python -m experiments.h2_multitask_vs_single --runs runs` |
 | **H3** interpretability | `configs/full_finetune_brats2020.yaml` and a VPT-Deep run on BraTS2020 | `python -m experiments.xai_brats --runs <run> <run> --data-root <slices>` |
 | Where does a model fail? | any run | `python -m experiments.error_analysis runs/<run_name>` |
