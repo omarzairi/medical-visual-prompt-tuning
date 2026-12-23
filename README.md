@@ -102,11 +102,11 @@ training time and peak GPU memory.
 
 ## Datasets
 
-| Dataset | Images | Task | Get it |
-|---|---|---|---|
-| **ChestX-ray14** | 112,120 X-rays · 30,805 patients | 14 pathologies, multi-label | Kaggle `nih-chest-xrays/data` · [NIH](https://nihcc.app.box.com/v/ChestXray-NIHCC) |
-| **BraTS2020** | 369 patients, 3D MRI → 2D slices | 4 tumour classes | Kaggle `awsaf49/brats20-dataset-training-validation` · [UPenn](https://www.med.upenn.edu/cbica/brats2020/data.html) |
-| **HAM10000** | 10,015 dermoscopy images | 7 lesion types | Kaggle `kmader/skin-cancer-mnist-ham10000` · [Harvard Dataverse](https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/DBW86T) |
+| Dataset | Images | Task | Frozen split (train / val / test) | Get it |
+|---|---|---|---|---|
+| **ChestX-ray14** | 112,120 X-rays · 30,805 patients | 14 pathologies, multi-label | by patient, [coming](https://github.com/omarzairi/medical-visual-prompt-tuning/issues/18) | Kaggle `nih-chest-xrays/data` · [NIH](https://nihcc.app.box.com/v/ChestXray-NIHCC) |
+| **BraTS2020** | 369 patients, 3D MRI → 2D slices | 4 tumour classes | 257 / 56 / 56 patients | Kaggle `awsaf49/brats20-dataset-training-validation` · [UPenn](https://www.med.upenn.edu/cbica/brats2020/data.html) |
+| **HAM10000** | 10,015 dermoscopy images | 7 lesion types | 6,959 / 1,529 / 1,527 images, by lesion | Kaggle `kmader/skin-cancer-mnist-ham10000` · [Harvard Dataverse](https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/DBW86T) |
 
 No image is stored in this repo. Labels, preprocessing, patient-level splits, licenses and pitfalls:
 **[docs/DATASETS.md](docs/DATASETS.md)**.
@@ -223,6 +223,10 @@ The exact training command is at the top of each config file.
 
 *Scores to be filled with real runs* (mean ± std over 3 seeds, test split). Trainable parameters are
 counted on the 3-task models, heads included.
+
+<p align="center">
+  <img src="docs/assets/parameters.svg" alt="Trainable parameters per method on a log scale: full fine-tuning 85.8M, adapters 3.59M, VPT-Deep 0.30M, VPT-Shallow 0.05M, linear probing 0.02M" width="85%">
+</p>
 
 | Method | Trainable params | ChestX-ray14<br/>mean AUC | BraTS2020<br/>macro-F1 | HAM10000<br/>macro-F1 | Train time | Peak GPU mem |
 |---|---|---|---|---|---|---|
