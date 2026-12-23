@@ -19,9 +19,9 @@ Input: FLAIR, T1ce, T2 as the 3 channels. Brain = voxels nonzero in any of the 3
 patient. Each modality is z-scored per volume on brain voxels, clipped to [-5, 5], the brain rescaled
 to [1, 255], and the background set to 0 last (0 always means "outside the brain").
 
-Label: the tumour region with the most pixels in the slice's mask -
+Label: the most severe tumour region present in the slice's mask (enhancing > necrotic core > edema) -
 0 no tumour · 1 necrotic / non-enhancing core (mask 1) · 2 edema (mask 2) · 3 enhancing tumour (mask 4).
-**This 4-class definition is still to be confirmed by the teacher.** The rule is the one function
+The rule is the one function
 `label_from_counts`, applied to the pixel counts stored in `index.csv` when the dataset is built:
 changing the definition needs no reprocessing of the MRI volumes.
 
@@ -80,12 +80,19 @@ def region_counts(mask_slice: np.ndarray) -> dict[str, int]:
 
 
 def label_from_counts(n_ncr: int, n_ed: int, n_et: int) -> int:
-    """THE labelling rule (to be confirmed by the teacher): the region with the most pixels.
+    """THE labelling rule: the most severe tumour region present in the slice.
 
-    0 no tumour · 1 necrotic core · 2 edema · 3 enhancing tumour. Ties go to the first of these.
+    3 enhancing tumour if the slice has any, else 1 necrotic core if any, else 2 edema if any, else
+    0 no tumour. This follows the nested regions BraTS itself evaluates (whole tumour > tumour core >
+    enhancing tumour): the label is the innermost one the slice reaches. Labelling by the region with
+    the most pixels made most tumour slices "edema", since edema covers the largest area, whatever core
+    or enhancing tumour they also showed.
     """
-    counts = (n_ncr, n_ed, n_et)
-    return 0 if max(counts) == 0 else 1 + int(np.argmax(counts))
+    if n_et:
+        return 3
+    if n_ncr:
+        return 1
+    return 2 if n_ed else 0
 
 
 # ---------------------------------------------------------------- raw files
