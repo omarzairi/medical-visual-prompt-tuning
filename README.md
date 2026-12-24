@@ -173,14 +173,15 @@ medical-visual-prompt-tuning/
 ├── evaluation/
 │   ├── metrics.py            ✅ accuracy, balanced acc., macro-F1, AUC, params, time, GPU memory
 │   ├── interpretability.py   ✅ attention rollout, Grad-CAM, tumour-mask overlap score
-│   └── error_analysis.py     ✅ confusion matrices, per-class scores, most confident mistakes
+│   ├── error_analysis.py     ✅ confusion matrices, per-class scores, most confident mistakes
+│   └── prompt_analysis.py    ✅ prompt norms per block, task similarity, [CLS] attention on prompts
 ├── experiments/
 │   ├── h2_multitask_vs_single.py  ✅ multi-task vs single-task table (H2)
 │   ├── xai_brats.py          ✅ BraTS heatmaps + tumour-overlap score (H3)
 │   ├── multitask_sampling.py ✅ multi-task balancing ablation: equal vs sqrt vs proportional
 │   ├── error_analysis.py     ✅ python -m experiments.error_analysis runs/<run_name>
 │   └── compare_methods.py    🔲 4 methods × 3 tasks results table
-├── notebooks/                00 Kaggle quickstart ✅ · 01 data exploration · 02 baselines · 03 prompt analysis
+├── notebooks/                00 Kaggle quickstart ✅ · 01 data exploration · 02 baselines · 03 prompt analysis ✅
 ├── tests/                    pytest suite, runs offline on CPU in CI
 └── docs/                     subject PDF, dataset guide, contribution guide, figures
 ```
