@@ -78,10 +78,13 @@ Files land in `data/raw/<dataset>/` (git-ignored).
 - The data is **3D segmentation** (one NIfTI file per modality + a mask per patient). We turn it into
   **2D axial slice classification**:
   - input: stack FLAIR / T1ce / T2 of one slice as the 3 channels;
-  - label: the tumour region covering the most pixels in that slice's mask —
-    `0` no tumour · `1` necrotic / non-enhancing core (mask label 1) · `2` edema (mask label 2) ·
-    `3` enhancing tumour (mask label 4).
-  - **Confirm this 4-class definition with the teacher** before training at scale.
+  - label: the most severe tumour region present in that slice's mask —
+    `3` enhancing tumour (mask label 4) if any, else `1` necrotic / non-enhancing core (mask label 1),
+    else `2` edema (mask label 2), else `0` no tumour.
+  - Why this rule: it follows the nested regions BraTS evaluates (whole tumour ⊃ tumour core ⊃
+    enhancing tumour), and enhancement is visible in the T1ce channel. Labelling by the region with
+    the most pixels turned most tumour slices into "edema" (edema covers the largest area), whatever
+    core or enhancing tumour they showed. Report macro-F1 next to accuracy: classes can still be imbalanced.
 - **Keep the masks**: they make the interpretability score possible (how much of the attention map
   falls inside the tumour).
 - Drop the top and bottom slices with no brain, and balance tumour vs. no-tumour slices.

@@ -21,7 +21,7 @@ from models import build_model
 SIZE, DEPTH = 16, 10
 PATIENTS = [f"BraTS20_Training_{k:03d}" for k in range(1, 9)]
 BRAIN_SLICES = set(range(1, DEPTH - 1))     # z=0 and z=DEPTH-1 hold no brain
-EXPECTED_LABEL = {3: 2, 4: 1, 5: 3}         # z -> dominant region; the other brain slices have no tumour
+EXPECTED_LABEL = {3: 3, 4: 1, 5: 3}         # z -> most severe region present; other brain slices: no tumour
 TRAINING_DIR = Path("BraTS2020_TrainingData", "MICCAI_BraTS2020_TrainingData")
 TRANSFORM = build_transforms(SIZE, (0.5,) * 3, (0.5,) * 3, train=False)
 TRANSFORM_32 = build_transforms(32, (0.5,) * 3, (0.5,) * 3, train=False)
@@ -30,9 +30,9 @@ TRANSFORM_32 = build_transforms(32, (0.5,) * 3, (0.5,) * 3, train=False)
 def _volumes(rng: np.random.Generator) -> dict[str, np.ndarray]:
     shape = (SIZE, SIZE, DEPTH)
     seg = np.zeros(shape, dtype=np.uint8)
-    seg[4:8, 4:8, 3], seg[9:11, 9:11, 3] = 2, 4     # edema 16 px > enhancing 4 px     -> 2
-    seg[4:7, 4:7, 4], seg[9:11, 9:11, 4] = 1, 2     # necrotic 9 px > edema 4 px       -> 1
-    seg[4:8, 4:8, 5], seg[9, 9, 5] = 4, 1           # enhancing 16 px > necrotic 1 px  -> 3
+    seg[4:8, 4:8, 3], seg[9:11, 9:11, 3] = 2, 4     # edema 16 px + enhancing 4 px    -> 3
+    seg[4:7, 4:7, 4], seg[9:11, 9:11, 4] = 1, 2     # necrotic 9 px + edema 4 px      -> 1
+    seg[4:8, 4:8, 5], seg[9, 9, 5] = 4, 1           # enhancing 16 px + necrotic 1 px -> 3
     brain = np.zeros(shape, dtype=bool)
     brain[2:14, 2:14, 1:DEPTH - 1] = True
     volumes = {m: np.where(brain, rng.uniform(50, 150, shape), 0).astype(np.float32)
@@ -70,12 +70,12 @@ def all_slices(root, **kwargs) -> pd.DataFrame:
 
 # ---------------------------------------------------------------- labels
 
-def test_label_is_the_dominant_region():
+def test_label_is_the_most_severe_region_present():
     assert label_from_counts(0, 0, 0) == 0
+    assert label_from_counts(0, 1000, 0) == 2       # edema only
+    assert label_from_counts(5, 1000, 0) == 1       # a necrotic core outranks any amount of edema
+    assert label_from_counts(900, 1000, 1) == 3     # enhancing tumour outranks both
     assert label_from_counts(5, 0, 0) == 1
-    assert label_from_counts(900, 1000, 850) == 2
-    assert label_from_counts(1, 2, 3) == 3
-    assert label_from_counts(4, 4, 0) == 1          # ties go to the first region
 
 
 def test_region_counts_map_mask_values_1_2_4():
@@ -167,7 +167,7 @@ def test_labels_property_matches_the_items(processed_root):
     assert dataset.labels == [int(dataset[i][1]) for i in range(len(dataset))]
 
 
-def test_slice_label_is_the_dominant_region(processed_root):
+def test_slice_label_is_the_most_severe_region_present(processed_root):
     df = all_slices(processed_root, balance=False)
     assert len(df) == len(PATIENTS) * len(BRAIN_SLICES)
     assert (df["label"] == df["z"].map(lambda z: EXPECTED_LABEL.get(z, 0))).all()

@@ -80,3 +80,12 @@ def test_e2e_task_loss_weight_reaches_the_training_loop(fake_ham_root, tmp_path)
                      "task_sampling=sqrt", "task_loss_weights.ham10000=0"))
     epoch = json.loads((tmp_path / "w0" / "metrics.jsonl").read_text().splitlines()[0])
     assert epoch["train_loss"] == 0.0
+
+
+def test_e2e_few_shot_trains_on_a_share_of_the_training_split(fake_ham_root, tmp_path):
+    full = train.main(_args(HAM_LP, fake_ham_root, tmp_path, "epochs=1", "run_name=full"))
+    few = train.main(_args(HAM_LP, fake_ham_root, tmp_path, "epochs=1", "run_name=few", "train_fraction=0.25"))
+    n_full, n_few = full["train_sizes"]["ham10000"], few["train_sizes"]["ham10000"]
+    assert 0 < n_few < n_full and abs(n_few - 0.25 * n_full) <= 7  # rounding: at most 1 image per class
+    saved = json.loads((tmp_path / "few" / "results.json").read_text())
+    assert saved["train_sizes"] == {"ham10000": n_few} and saved["config"]["train_fraction"] == 0.25
