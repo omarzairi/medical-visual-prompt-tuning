@@ -3,7 +3,8 @@
     python -m training.train --config configs/ham10000_linear_probe.yaml
     python -m training.train --config configs/ham10000_linear_probe.yaml --set method=vpt_deep n_prompts=10
 
-Writes `<output_dir>/<run_name>/`: `results.json` (test metrics, trainable parameters, time, GPU memory),
+Writes `<output_dir>/<run_name>/`: `results.json` (test metrics, trainable parameters, training images per
+task, time, GPU memory),
 `metrics.jsonl` (one line per epoch), `best.pt` (only the trained tensors) and `test_predictions.npz`
 (`<task>_logits` and `<task>_labels` of the test split, read by `experiments.error_analysis`).
 """
@@ -22,6 +23,7 @@ from torch.utils.data import DataLoader
 
 from data import build_dataset
 from data.common import build_transforms, get_task
+from data.few_shot import few_shot_subset
 from data.ham10000_loader import class_weights
 from evaluation.metrics import EfficiencyMeter, count_parameters
 from models import build_model
@@ -61,6 +63,8 @@ def main(argv: list[str] | None = None, allowed_methods: set[str] | None = None)
         for split in loaders:
             transform = build_transforms(cfg.image_size, mean, std, train=split == "train")
             ds = build_dataset(task.name, cfg.data_root[task.name], split, transform, split_csv, cfg.seed)
+            if split == "train":
+                ds = few_shot_subset(ds, cfg.train_fraction, cfg.seed)  # train_fraction=1: unchanged
             loaders[split][task.task_id] = DataLoader(
                 ds, batch_size=cfg.batch_size, shuffle=split == "train", num_workers=cfg.num_workers,
                 pin_memory=device.type == "cuda")
@@ -87,6 +91,7 @@ def main(argv: list[str] | None = None, allowed_methods: set[str] | None = None)
         "config": asdict(cfg),
         "test_metrics": test_metrics,
         "params": params,
+        "train_sizes": {task: len(loaders["train"][get_task(task).task_id].dataset) for task in cfg.tasks},
         "train_seconds": meter.seconds,
         "peak_gpu_mb": meter.peak_gpu_mb,
         **best,
