@@ -136,7 +136,7 @@ Download data (needs a Kaggle API token, see [docs/DATASETS.md](docs/DATASETS.md
 python -m data.download_datasets --dataset ham10000
 python -m training.train --config configs/ham10000_linear_probe.yaml
 python -m training.train --config configs/ham10000_linear_probe.yaml --set method=vpt_deep n_prompts=10 lr=1e-3
-# few-shot: train on 10% of the training images (class by class); val and test stay whole
+# few-shot: train on 10% of the training lesions (patients for the other tasks); val and test stay whole
 python -m training.train --config configs/ham10000_linear_probe.yaml --set method=vpt_deep train_fraction=0.1
 ```
 
@@ -155,7 +155,7 @@ medical-visual-prompt-tuning/
 │   ├── ham10000_loader.py    ✅ HAM10000 with lesion-level split and class weights
 │   ├── chestxray_loader.py   ✅ ChestX-ray14, multi-label, patient split
 │   ├── brats_loader.py       ✅ BraTS2020, 3D volumes → 2D slices, keeps masks, patient split
-│   ├── few_shot.py           ✅ few-shot subsets of a training split (train_fraction), class by class
+│   ├── few_shot.py           ✅ few-shot subsets of a training split (train_fraction), by patient or lesion
 │   └── splits/               frozen train/val/test splits (CSV)
 ├── models/
 │   ├── vit_backbone.py       ✅ frozen timm ViT-B/16
@@ -180,7 +180,8 @@ medical-visual-prompt-tuning/
 │   ├── xai_brats.py          ✅ BraTS heatmaps + tumour-overlap score (H3)
 │   ├── multitask_sampling.py ✅ multi-task balancing ablation: equal vs sqrt vs proportional
 │   ├── error_analysis.py     ✅ python -m experiments.error_analysis runs/<run_name>
-│   └── compare_methods.py    🔲 4 methods × 3 tasks results table
+│   ├── run_ablations.py      ✅ runs the H1 comparison or the BraTS ablations, one run at a time
+│   └── compare_methods.py    ✅ H1 table (4 methods × 3 tasks), ablation tables, both figures
 ├── notebooks/                00 Kaggle quickstart ✅ · 01 data exploration · 02 baselines · 03 prompt analysis ✅
 ├── tests/                    pytest suite, runs offline on CPU in CI
 └── docs/                     subject PDF, dataset guide, contribution guide, figures
@@ -217,7 +218,8 @@ Each question has its configs and its analysis script. Final numbers use seeds 4
 
 | Question | Train | Analyse |
 |---|---|---|
-| **H1** methods | `configs/<method>_multitask.yaml` (`full_finetune`, `adapter`, `vpt_deep`, `vpt_shallow`) | `experiments/compare_methods.py` *(in progress)* |
+| **H1** methods | `python -m experiments.run_ablations --study h1` (`configs/{linear_probe,adapter,full_finetune}_multitask.yaml`; VPT-Deep = `configs/h2_multitask.yaml`) | `python -m experiments.compare_methods --runs runs` |
+| BraTS ablations (prompt count, shallow vs deep, few-shot) | `python -m experiments.run_ablations --study ablation` (`configs/abl_*_brats2020.yaml`) | `python -m experiments.compare_methods --runs runs` |
 | **H2** multi-task vs. single-task | `configs/h2_multitask.yaml`, `configs/h2_single_<task>.yaml` | `python -m experiments.h2_multitask_vs_single --runs runs` |
 | **H3** interpretability | `configs/full_finetune_brats2020.yaml` and a VPT-Deep run on BraTS2020 | `python -m experiments.xai_brats --runs <run> <run> --data-root <slices>` |
 | Where does a model fail? | any run | `python -m experiments.error_analysis runs/<run_name>` |
@@ -232,6 +234,13 @@ counted on the 3-task models, heads included.
 <p align="center">
   <img src="docs/assets/parameters.svg" alt="Trainable parameters per method on a log scale: full fine-tuning 85.8M, adapters 3.59M, VPT-Deep 0.30M, VPT-Shallow 0.05M, linear probing 0.02M" width="85%">
 </p>
+
+Trained with `python -m experiments.run_ablations --study h1` (and `--study ablation` for the BraTS
+ablations: prompt count, shallow vs deep, few-shot 1% / 10% / 100%); the score table is written by
+`python -m experiments.compare_methods --runs runs`. The VPT-Deep row is H2's multi-task run
+(`h2_multi_s<seed>`, 5 shared + 5 own prompts), not a separate H1 run. Full fine-tuning gets fewer
+updates than the other methods because it costs much more per step (10 epochs at batch 32 instead of
+30): in the ablations, 1,000 updates against 3,000.
 
 | Method | Trainable params | ChestX-ray14<br/>mean AUC | BraTS2020<br/>macro-F1 | HAM10000<br/>macro-F1 | Train time | Peak GPU mem |
 |---|---|---|---|---|---|---|

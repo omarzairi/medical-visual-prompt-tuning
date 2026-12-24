@@ -46,7 +46,7 @@ class Config:
     amp: bool = True                            # mixed precision, only used on CUDA
     seed: int = 42
     max_steps_per_epoch: int | None = None      # batches per task per epoch (None: shortest loader)
-    train_fraction: float = 1.0                 # few-shot: share of each training split kept, per class
+    train_fraction: float = 1.0                 # few-shot: share of training patients / lesions kept
     task_sampling: str = "equal"                # multi-task: equal | sqrt | proportional to dataset size
     task_loss_weights: dict[str, float] = field(default_factory=dict)  # multi-task: loss factor per task (1)
     output_dir: str = "runs"

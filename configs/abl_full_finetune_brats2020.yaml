@@ -1,0 +1,6 @@
+# Few-shot ablation: full fine-tuning on BraTS2020 with the baseline's settings (full_finetune_brats2020.yaml:
+# backbone 1e-5, heads 1e-3, batch 32, 10 epochs) and a fixed 100 steps per epoch, so every
+# train_fraction gets the same number of updates; train_fraction is set by experiments/run_ablations.py.
+base: full_finetune_brats2020.yaml
+max_steps_per_epoch: 100
+train_fraction: 1.0

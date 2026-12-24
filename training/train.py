@@ -25,7 +25,7 @@ from data import build_dataset
 from data.common import build_transforms, get_task
 from data.few_shot import few_shot_subset
 from data.ham10000_loader import class_weights
-from evaluation.metrics import EfficiencyMeter, count_parameters
+from evaluation.metrics import EfficiencyMeter, count_parameters, count_task_parameters
 from models import build_model
 from training.config import load_config
 from training.engine import evaluate, fit, set_seed
@@ -64,7 +64,7 @@ def main(argv: list[str] | None = None, allowed_methods: set[str] | None = None)
             transform = build_transforms(cfg.image_size, mean, std, train=split == "train")
             ds = build_dataset(task.name, cfg.data_root[task.name], split, transform, split_csv, cfg.seed)
             if split == "train":
-                ds = few_shot_subset(ds, cfg.train_fraction, cfg.seed)  # train_fraction=1: unchanged
+                ds = few_shot_subset(ds, task.name, cfg.train_fraction)   # val and test stay complete
             loaders[split][task.task_id] = DataLoader(
                 ds, batch_size=cfg.batch_size, shuffle=split == "train", num_workers=cfg.num_workers,
                 pin_memory=device.type == "cuda")
@@ -91,6 +91,7 @@ def main(argv: list[str] | None = None, allowed_methods: set[str] | None = None)
         "config": asdict(cfg),
         "test_metrics": test_metrics,
         "params": params,
+        "params_trained_tasks": count_task_parameters(model, [get_task(t).task_id for t in cfg.tasks]),
         "train_sizes": {task: len(loaders["train"][get_task(task).task_id].dataset) for task in cfg.tasks},
         "train_seconds": meter.seconds,
         "peak_gpu_mb": meter.peak_gpu_mb,

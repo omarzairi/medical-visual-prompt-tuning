@@ -1,0 +1,8 @@
+# Baseline 2 (H1): frozen ViT-B/16 + one trained head per task, on the 3 tasks with round-robin batches.
+# Same budget as the VPT-Deep H1 run (h2_multitask.yaml): 30 epochs x 100 steps per task.
+#   python -m training.train_baseline --config configs/linear_probe_multitask.yaml
+base: base.yaml
+method: linear_probe
+tasks: [chestxray14, brats2020, ham10000]
+epochs: 30
+max_steps_per_epoch: 100

@@ -1,0 +1,12 @@
+# Ablations on BraTS2020 (prompt count, few-shot): VPT-Deep, own prompts only (no shared prompts).
+# The 10-prompt / 100% run is shared by both studies. Prompt count and train_fraction are set per run by
+#   python -m experiments.run_ablations --study ablation --dry-run
+# Fixed budget: 30 epochs x 100 steps, so every train_fraction gets the same number of updates.
+base: base.yaml
+method: vpt_deep
+tasks: [brats2020]
+n_prompts: 10
+n_shared_prompts: 0
+epochs: 30
+max_steps_per_epoch: 100
+train_fraction: 1.0
