@@ -136,9 +136,11 @@ Download data (needs a Kaggle API token, see [docs/DATASETS.md](docs/DATASETS.md
 python -m data.download_datasets --dataset ham10000
 python -m training.train --config configs/ham10000_linear_probe.yaml
 python -m training.train --config configs/ham10000_linear_probe.yaml --set method=vpt_deep n_prompts=10 lr=1e-3
+# few-shot: train on 10% of the training images (class by class); val and test stay whole
+python -m training.train --config configs/ham10000_linear_probe.yaml --set method=vpt_deep train_fraction=0.1
 ```
 
-Every run writes `runs/<run_name>/results.json` (metrics, trainable parameters, time, GPU memory) and
+Every run writes `runs/<run_name>/results.json` (metrics, trainable parameters, training images, time, GPU memory) and
 `best.pt` (only the trained weights — a VPT checkpoint is about 1 MB). Add `--set wandb=true` to log to
 Weights & Biases.
 
@@ -153,6 +155,7 @@ medical-visual-prompt-tuning/
 │   ├── ham10000_loader.py    ✅ HAM10000 with lesion-level split and class weights
 │   ├── chestxray_loader.py   ✅ ChestX-ray14, multi-label, patient split
 │   ├── brats_loader.py       ✅ BraTS2020, 3D volumes → 2D slices, keeps masks, patient split
+│   ├── few_shot.py           ✅ few-shot subsets of a training split (train_fraction), class by class
 │   └── splits/               frozen train/val/test splits (CSV)
 ├── models/
 │   ├── vit_backbone.py       ✅ frozen timm ViT-B/16
