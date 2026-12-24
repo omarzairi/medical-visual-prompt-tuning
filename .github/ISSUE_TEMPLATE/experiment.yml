@@ -1,0 +1,30 @@
+name: Experiment
+description: A training run or an ablation to do
+labels: [experiment]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What does this experiment answer (H1, H2, H3, ablation)?
+    validations:
+      required: true
+  - type: textarea
+    id: commands
+    attributes:
+      label: Commands
+      render: bash
+    validations:
+      required: true
+  - type: input
+    id: seeds
+    attributes:
+      label: Seeds
+      value: "42, 43, 44"
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      value: |
+        - [ ] `results.json` and `test_predictions.npz` of every run are shared
+        - [ ] The results table is updated

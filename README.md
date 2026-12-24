@@ -136,9 +136,11 @@ Download data (needs a Kaggle API token, see [docs/DATASETS.md](docs/DATASETS.md
 python -m data.download_datasets --dataset ham10000
 python -m training.train --config configs/ham10000_linear_probe.yaml
 python -m training.train --config configs/ham10000_linear_probe.yaml --set method=vpt_deep n_prompts=10 lr=1e-3
+# few-shot: train on 10% of the training lesions (patients for the other tasks); val and test stay whole
+python -m training.train --config configs/ham10000_linear_probe.yaml --set method=vpt_deep train_fraction=0.1
 ```
 
-Every run writes `runs/<run_name>/results.json` (metrics, trainable parameters, time, GPU memory) and
+Every run writes `runs/<run_name>/results.json` (metrics, trainable parameters, training images, time, GPU memory) and
 `best.pt` (only the trained weights — a VPT checkpoint is about 1 MB). Add `--set wandb=true` to log to
 Weights & Biases.
 
@@ -153,6 +155,7 @@ medical-visual-prompt-tuning/
 │   ├── ham10000_loader.py    ✅ HAM10000 with lesion-level split and class weights
 │   ├── chestxray_loader.py   ✅ ChestX-ray14, multi-label, patient split
 │   ├── brats_loader.py       ✅ BraTS2020, 3D volumes → 2D slices, keeps masks, patient split
+│   ├── few_shot.py           ✅ few-shot subsets of a training split (train_fraction), by patient or lesion
 │   └── splits/               frozen train/val/test splits (CSV)
 ├── models/
 │   ├── vit_backbone.py       ✅ frozen timm ViT-B/16
@@ -170,7 +173,8 @@ medical-visual-prompt-tuning/
 ├── evaluation/
 │   ├── metrics.py            ✅ accuracy, balanced acc., macro-F1, AUC, params, time, GPU memory
 │   ├── interpretability.py   ✅ attention rollout, Grad-CAM, tumour-mask overlap score
-│   └── error_analysis.py     ✅ confusion matrices, per-class scores, most confident mistakes
+│   ├── error_analysis.py     ✅ confusion matrices, per-class scores, most confident mistakes
+│   └── prompt_analysis.py    ✅ prompt norms per block, task similarity, [CLS] attention on prompts
 ├── experiments/
 │   ├── h2_multitask_vs_single.py  ✅ multi-task vs single-task table (H2)
 │   ├── xai_brats.py          ✅ BraTS heatmaps + tumour-overlap score (H3)
@@ -178,7 +182,7 @@ medical-visual-prompt-tuning/
 │   ├── error_analysis.py     ✅ python -m experiments.error_analysis runs/<run_name>
 │   ├── run_ablations.py      ✅ runs the H1 comparison or the BraTS ablations, one run at a time
 │   └── compare_methods.py    ✅ H1 table (4 methods × 3 tasks), ablation tables, both figures
-├── notebooks/                00 Kaggle quickstart ✅ · 01 data exploration · 02 baselines · 03 prompt analysis
+├── notebooks/                00 Kaggle quickstart ✅ · 01 data exploration · 02 baselines · 03 prompt analysis ✅
 ├── tests/                    pytest suite, runs offline on CPU in CI
 └── docs/                     subject PDF, dataset guide, contribution guide, figures
 ```

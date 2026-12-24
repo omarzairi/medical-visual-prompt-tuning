@@ -3,7 +3,8 @@
     python -m training.train --config configs/ham10000_linear_probe.yaml
     python -m training.train --config configs/ham10000_linear_probe.yaml --set method=vpt_deep n_prompts=10
 
-Writes `<output_dir>/<run_name>/`: `results.json` (test metrics, trainable parameters, time, GPU memory),
+Writes `<output_dir>/<run_name>/`: `results.json` (test metrics, trainable parameters, training images per
+task, time, GPU memory),
 `metrics.jsonl` (one line per epoch), `best.pt` (only the trained tensors) and `test_predictions.npz`
 (`<task>_logits` and `<task>_labels` of the test split, read by `experiments.error_analysis`).
 """
@@ -91,6 +92,7 @@ def main(argv: list[str] | None = None, allowed_methods: set[str] | None = None)
         "test_metrics": test_metrics,
         "params": params,
         "params_trained_tasks": count_task_parameters(model, [get_task(t).task_id for t in cfg.tasks]),
+        "train_sizes": {task: len(loaders["train"][get_task(task).task_id].dataset) for task in cfg.tasks},
         "train_seconds": meter.seconds,
         "peak_gpu_mb": meter.peak_gpu_mb,
         **best,
