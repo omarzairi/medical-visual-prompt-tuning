@@ -49,6 +49,7 @@ adapter layers, and look at **where the model looks** with attention maps and Gr
 - [Quickstart](#quickstart)
 - [Project structure](#project-structure)
 - [Roadmap](#roadmap)
+- [Reproduce the experiments](#reproduce-the-experiments)
 - [Results](#results)
 - [References](#references)
 - [Team](#team)
@@ -61,13 +62,17 @@ adapter layers, and look at **where the model looks** with attention maps and Gr
 
 1. The image is cut into 16 × 16 patches (196 tokens for a 224 × 224 image), embedded, and given
    **positional embeddings**, exactly as in the pretrained ViT.
-2. A set of **learnable prompt tokens for the current task** is inserted right after the `[CLS]` token:
-
-   $$z_0 = [\,x_{cls},\ P^{(0)}_{task},\ E(x) + E_{pos}\,], \qquad P^{(i)}_{task} \in \mathbb{R}^{N_p \times 768}$$
-
+2. A set of **learnable prompt tokens for the current task** is inserted right after the `[CLS]` token.
 3. **VPT-Deep:** before every one of the 12 frozen transformer blocks, the previous prompts are
-   replaced by a fresh set $P^{(i)}_{task}$. Only these prompts and the task heads receive gradients.
+   replaced by a fresh set $`P^{(i)}_{\mathrm{task}}`$. Only these prompts and the task heads receive gradients.
 4. The final `[CLS]` token goes to the head of the current task (LayerNorm + Linear).
+
+The sequence entering the first block, and the prompts of block $`i`$:
+
+```math
+z_0 = \left[ x_{\mathrm{cls}} ;\ P^{(0)}_{\mathrm{task}} ;\ E(x) + E_{\mathrm{pos}} \right],
+\qquad P^{(i)}_{\mathrm{task}} \in \mathbb{R}^{N_p \times 768},\quad i = 0, \dots, 11
+```
 
 With 10 prompt tokens per block this trains about **0.3M parameters for all three tasks — 0.35% of
 the network** — while the ~86M backbone weights stay untouched and shared.
@@ -97,11 +102,11 @@ training time and peak GPU memory.
 
 ## Datasets
 
-| Dataset | Images | Task | Get it |
-|---|---|---|---|
-| **ChestX-ray14** | 112,120 X-rays · 30,805 patients | 14 pathologies, multi-label | Kaggle `nih-chest-xrays/data` · [NIH](https://nihcc.app.box.com/v/ChestXray-NIHCC) |
-| **BraTS2020** | 369 patients, 3D MRI → 2D slices | 4 tumour classes | Kaggle `awsaf49/brats20-dataset-training-validation` · [UPenn](https://www.med.upenn.edu/cbica/brats2020/data.html) |
-| **HAM10000** | 10,015 dermoscopy images | 7 lesion types | Kaggle `kmader/skin-cancer-mnist-ham10000` · [Harvard Dataverse](https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/DBW86T) |
+| Dataset | Images | Task | Frozen split (train / val / test) | Get it |
+|---|---|---|---|---|
+| **ChestX-ray14** | 112,120 X-rays · 30,805 patients | 14 pathologies, multi-label | by patient, [coming](https://github.com/omarzairi/medical-visual-prompt-tuning/issues/18) | Kaggle `nih-chest-xrays/data` · [NIH](https://nihcc.app.box.com/v/ChestXray-NIHCC) |
+| **BraTS2020** | 369 patients, 3D MRI → 2D slices | 4 tumour classes | 257 / 56 / 56 patients | Kaggle `awsaf49/brats20-dataset-training-validation` · [UPenn](https://www.med.upenn.edu/cbica/brats2020/data.html) |
+| **HAM10000** | 10,015 dermoscopy images | 7 lesion types | 6,959 / 1,529 / 1,527 images, by lesion | Kaggle `kmader/skin-cancer-mnist-ham10000` · [Harvard Dataverse](https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/DBW86T) |
 
 No image is stored in this repo. Labels, preprocessing, patient-level splits, licenses and pitfalls:
 **[docs/DATASETS.md](docs/DATASETS.md)**.
@@ -172,6 +177,7 @@ medical-visual-prompt-tuning/
 ├── experiments/
 │   ├── h2_multitask_vs_single.py  ✅ multi-task vs single-task table (H2)
 │   ├── xai_brats.py          ✅ BraTS heatmaps + tumour-overlap score (H3)
+│   ├── multitask_sampling.py ✅ multi-task balancing ablation: equal vs sqrt vs proportional
 │   ├── error_analysis.py     ✅ python -m experiments.error_analysis runs/<run_name>
 │   └── compare_methods.py    🔲 4 methods × 3 tasks results table
 ├── notebooks/                00 Kaggle quickstart ✅ · 01 data exploration · 02 baselines · 03 prompt analysis
@@ -195,23 +201,44 @@ flowchart LR
 ```
 
 - [x] Shared code base: configs, training loop, metrics, VPT-Deep, HAM10000 pipeline, CI
-- [ ] ChestX-ray14 and BraTS2020 loaders (patient-level splits)
+- [x] ChestX-ray14 and BraTS2020 loaders (patient-level splits)
 - [x] VPT-Shallow (prompts at the input only)
 - [x] Baselines: full fine-tuning, adapters
-- [ ] Multi-task training and ablations (number of prompts, few-shot 1% / 10% / 100%)
-- [ ] Interpretability: attention rollout, Grad-CAM, tumour-mask overlap score
+- [x] Multi-task training loop (task sampling, loss weights, shared prompts)
+- [ ] Ablation runs (number of prompts, few-shot 1% / 10% / 100%, multi-task balancing)
+- [x] Interpretability tools: attention rollout, Grad-CAM, tumour-mask overlap score
 - [ ] Results table, report and demo (upload an image → prediction + heatmap)
+
+## Reproduce the experiments
+
+Each question has its configs and its analysis script. Final numbers use seeds 42, 43 and 44
+(`--set seed=43 run_name=...`).
+
+| Question | Train | Analyse |
+|---|---|---|
+| **H1** methods | `configs/<method>_multitask.yaml` (`full_finetune`, `adapter`, `vpt_deep`, `vpt_shallow`) | `experiments/compare_methods.py` *(in progress)* |
+| **H2** multi-task vs. single-task | `configs/h2_multitask.yaml`, `configs/h2_single_<task>.yaml` | `python -m experiments.h2_multitask_vs_single --runs runs` |
+| **H3** interpretability | `configs/full_finetune_brats2020.yaml` and a VPT-Deep run on BraTS2020 | `python -m experiments.xai_brats --runs <run> <run> --data-root <slices>` |
+| Where does a model fail? | any run | `python -m experiments.error_analysis runs/<run_name>` |
+
+The exact training command is at the top of each config file.
 
 ## Results
 
-*To be filled with real runs.* Mean over 3 seeds, test split.
+*Scores to be filled with real runs* (mean ± std over 3 seeds, test split). Trainable parameters are
+counted on the 3-task models, heads included.
+
+<p align="center">
+  <img src="docs/assets/parameters.svg" alt="Trainable parameters per method on a log scale: full fine-tuning 85.8M, adapters 3.59M, VPT-Deep 0.30M, VPT-Shallow 0.05M, linear probing 0.02M" width="85%">
+</p>
 
 | Method | Trainable params | ChestX-ray14<br/>mean AUC | BraTS2020<br/>macro-F1 | HAM10000<br/>macro-F1 | Train time | Peak GPU mem |
 |---|---|---|---|---|---|---|
-| Full fine-tuning | ~86M | — | — | — | — | — |
-| Linear probing | ~0.02M | — | — | — | — | — |
-| Adapters (AdaptFormer) | ~1.2M / task | — | — | — | — | — |
-| **VPT-Deep (ours)** | **~0.3M** | — | — | — | — | — |
+| Full fine-tuning | 85.8M (100%) | — | — | — | — | — |
+| Adapters (AdaptFormer) | 3.59M (4.02%) | — | — | — | — | — |
+| **VPT-Deep (ours)** | **0.30M (0.35%)** | — | — | — | — | — |
+| VPT-Shallow | 0.05M (0.05%) | — | — | — | — | — |
+| Linear probing | 0.02M (0.03%) | — | — | — | — | — |
 
 ## References
 
