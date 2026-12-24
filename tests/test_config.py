@@ -87,3 +87,17 @@ def test_unknown_sampling_fails_loudly():
 def test_loss_weight_for_unknown_task_fails_loudly():
     with pytest.raises(KeyError, match="unknown task"):
         load_config(HAM_LP, ["task_loss_weights.skin=2"])
+
+
+def test_train_fraction_defaults_to_the_whole_training_split():
+    assert load_config(HAM_LP).train_fraction == 1.0
+
+
+def test_train_fraction_reads_scientific_notation_as_a_number():
+    assert load_config(HAM_LP, ["train_fraction=1e-2"]).train_fraction == 0.01
+
+
+@pytest.mark.parametrize("fraction", ["0", "1.5"])
+def test_train_fraction_outside_zero_one_fails_loudly(fraction):
+    with pytest.raises(ValueError, match="train_fraction"):
+        load_config(HAM_LP, [f"train_fraction={fraction}"])
