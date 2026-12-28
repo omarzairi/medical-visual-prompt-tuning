@@ -155,6 +155,7 @@ medical-visual-prompt-tuning/
 │   ├── ham10000_loader.py    ✅ HAM10000 with lesion-level split and class weights
 │   ├── chestxray_loader.py   ✅ ChestX-ray14, multi-label, patient split
 │   ├── brats_loader.py       ✅ BraTS2020, 3D volumes → 2D slices, keeps masks, patient split
+│   ├── prepare_all.py        ✅ finds the 3 raw datasets and prepares them for training
 │   ├── few_shot.py           ✅ few-shot subsets of a training split (train_fraction), by patient or lesion
 │   └── splits/               frozen train/val/test splits (CSV)
 ├── models/
@@ -180,9 +181,9 @@ medical-visual-prompt-tuning/
 │   ├── xai_brats.py          ✅ BraTS heatmaps + tumour-overlap score (H3)
 │   ├── multitask_sampling.py ✅ multi-task balancing ablation: equal vs sqrt vs proportional
 │   ├── error_analysis.py     ✅ python -m experiments.error_analysis runs/<run_name>
-│   ├── run_ablations.py      ✅ runs the H1 comparison or the BraTS ablations, one run at a time
+│   ├── run_ablations.py      ✅ runs one study or all of them, can be shared between machines
 │   └── compare_methods.py    ✅ H1 table (4 methods × 3 tasks), ablation tables, both figures
-├── notebooks/                00 Kaggle quickstart ✅ · 01 data exploration · 02 baselines · 03 prompt analysis ✅
+├── notebooks/                00 Kaggle quickstart ✅ · 01 data exploration · 02 baselines · 03 prompt analysis ✅ · 04 final runs ✅
 ├── tests/                    pytest suite, runs offline on CPU in CI
 └── docs/                     subject PDF, dataset guide, contribution guide, figures
 ```
@@ -223,6 +224,14 @@ Each question has its configs and its analysis script. Final numbers use seeds 4
 | **H2** multi-task vs. single-task | `configs/h2_multitask.yaml`, `configs/h2_single_<task>.yaml` | `python -m experiments.h2_multitask_vs_single --runs runs` |
 | **H3** interpretability | `configs/full_finetune_brats2020.yaml` and a VPT-Deep run on BraTS2020 | `python -m experiments.xai_brats --runs <run> <run> --data-root <slices>` |
 | Where does a model fail? | any run | `python -m experiments.error_analysis runs/<run_name>` |
+
+**All of it at once, on Kaggle:** [`notebooks/04_final_runs.ipynb`](notebooks/04_final_runs.ipynb) prepares the
+data and trains the 72 runs, shared between 4 accounts. The same from a terminal:
+
+```bash
+python -m data.prepare_all --inputs <folder with the 3 raw datasets> --out data/processed
+python -m experiments.run_ablations --study all --shard 1/4 --max-hours 11 --data-root $(cat data/processed/data_roots.txt)
+```
 
 The exact training command is at the top of each config file.
 

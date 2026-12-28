@@ -6,10 +6,11 @@ import pytest
 NOTEBOOKS = sorted(Path("notebooks").glob("*.ipynb"))
 
 
-def test_the_four_notebooks_exist():
+def test_the_notebooks_exist():
     assert [p.name for p in NOTEBOOKS] == [
         "00_kaggle_quickstart.ipynb", "01_data_exploration.ipynb",
-        "02_baseline_results.ipynb", "03_prompt_analysis.ipynb"]
+        "02_baseline_results.ipynb", "03_prompt_analysis.ipynb",
+        "04_final_runs.ipynb"]
 
 
 @pytest.mark.parametrize("path", NOTEBOOKS, ids=lambda p: p.name)
