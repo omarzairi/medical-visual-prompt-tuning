@@ -16,7 +16,7 @@ download them with the script in `data/download_datasets.py`.
 | **Terms** | No restrictions on use; attribution required (cite Wang et al. 2017, link the NIH site) | Research use; cite the BraTS papers listed on the data page | CC BY-NC 4.0 (non-commercial, attribution) |
 | **Split by** | patient (`Patient ID`) | patient | lesion (`lesion_id`) |
 | **Main metric** | mean AUC over the 14 labels | macro-F1, balanced accuracy | macro-F1, balanced accuracy |
-| **Loader** | `data/chestxray_loader.py` 🔲 | `data/brats_loader.py` ✅ | `data/ham10000_loader.py` ✅ |
+| **Loader** | `data/chestxray_loader.py` ✅ | `data/brats_loader.py` ✅ | `data/ham10000_loader.py` ✅ |
 
 ✅ implemented · 🔲 to build (the stub's docstring says exactly what to do)
 
@@ -72,6 +72,12 @@ Files land in `data/raw/<dataset>/` (git-ignored).
   then save the resized copies (`data/processed/`) — every later run gets much faster.
 - Start with the Kaggle 5% sample, then a 20–30k image subset; full fine-tuning on all 112k images
   is out of reach of the free GPU quota.
+- **The split is frozen** in `data/splits/chestxray14_split.csv` (seed 42): whole patients drawn at random
+  up to 25,000 images, then the official test list and a 10% patient-level validation split. 17,760 train /
+  1,864 val / 5,369 test images (5,608 / 624 / 637 patients), no patient in two splits. Same result as
+  `python -m data.chestxray_loader --root <full dataset> --max-images 25000`.
+- Rare labels are very rare in it: Hernia has 36 / 2 / 30 positive images and Pneumonia 187 / 12 / 99, so
+  their validation AUC is noisy. Read the per-label test AUC, not only the mean.
 
 ### BraTS2020 (brain tumours)
 
