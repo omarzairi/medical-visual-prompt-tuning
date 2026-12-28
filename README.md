@@ -150,8 +150,23 @@ python -m experiments.reliability --run runs/h2_multi_s42 --ood <folder of other
 
 ## Demo
 
-Drop an image: the page detects the exam, answers or refuses, and shows where the model looked (Grad-CAM or
-attention rollout). It needs a trained run and the `reliability.npz` written by the command above.
+Drop an image: the page detects the exam, answers or refuses, and shows where the model looked (Grad-CAM).
+
+![Skin lesion: possibly melanoma, two diagnoses still possible, needs a doctor](docs/assets/demo-skin.png)
+
+| Brain MRI | Not a medical image: refused |
+|---|---|
+| ![Brain MRI: possibly enhancing tumour](docs/assets/demo-mri.png) | ![Pixel art: unknown image, refused](docs/assets/demo-refused.png) |
+
+Black bars are the diagnoses still possible, grey bars the ones the model rules out. The red flag only appears
+when the model is not sure or refuses.
+
+<sub>Real answers from a **small preview model**, not our final results: a linear probe trained on 280 skin images
+and 240 MRI slices. Both medical images come from the test split, were chosen as clear examples, and the first
+diagnosis is the true label. Images: HAM10000 `ISIC_0025097` (Tschandl et al. 2018, CC BY-NC 4.0) and BraTS2020;
+screenshots show them resized, with a heatmap added.</sub>
+
+The demo needs a trained run and the `reliability.npz` written by the command above.
 
 ```bash
 pip install -r requirements-demo.txt
@@ -166,7 +181,7 @@ python -m app.demo --run runs/h2_multi_s42           # add --share for a public 
 | **BraTS2020** | 369 patients, 3D MRI → 2D slices | 4 tumour classes | 257 / 56 / 56 patients | Kaggle `awsaf49/brats20-dataset-training-validation` · [UPenn](https://www.med.upenn.edu/cbica/brats2020/data.html) |
 | **HAM10000** | 10,015 dermoscopy images | 7 lesion types | 6,959 / 1,529 / 1,527 images, by lesion | Kaggle `kmader/skin-cancer-mnist-ham10000` · [Harvard Dataverse](https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/DBW86T) |
 
-No image is stored in this repo. Labels, preprocessing, patient-level splits, licenses and pitfalls:
+No dataset is stored in this repo. Labels, preprocessing, patient-level splits, licenses and pitfalls:
 **[docs/DATASETS.md](docs/DATASETS.md)**.
 
 ## Quickstart
