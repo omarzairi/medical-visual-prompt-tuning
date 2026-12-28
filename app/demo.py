@@ -31,8 +31,8 @@ def explain(result: Diagnosis, chosen: bool) -> str:
     if result.task is None:
         nearest = min(result.scores, key=result.scores.get)
         return ("## Image refused\nThis does not look like a chest X-ray, a brain MRI slice or a skin lesion, so the "
-                f"model gives no diagnosis.\n\nNearest exam: {EXAMS[nearest]}, but {result.scores[nearest]:.1f} times "
-                f"the accepted distance.\n\n{NOTICE}")
+                f"model gives no diagnosis.\n\nNearest exam: {EXAMS[nearest]}, but {result.scores[nearest]:.2f} times "
+                "the accepted distance. If it really is one of the three, choose the exam yourself.\n\n" + NOTICE)
     lines = [f"## {EXAMS[result.task]}" + (" (chosen by you)" if chosen else " (detected)")]
     if result.confident:
         lines.append(f"**{result.possible[0]}**, the only diagnosis the model cannot rule out.")
