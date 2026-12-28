@@ -125,3 +125,13 @@ def test_live_scan_fills_the_timeline_slice_by_slice(run):
         assert picture.size == (480, 480) and "Brain MRI" in answer and line.count('width="0.8"') == n
     assert show_slice(None, 0, VIEWS[0])[0] is None
     assert build_page(diagnoser, scans=root) is not None
+
+
+def test_scanner_shift_measures_every_change(run):
+    from experiments import scanner_shift
+    report = scanner_shift.main(["--run", str(run[0]), "--splits-dir", str(run[0] / "none"), "--num-workers", "0"])
+    assert len(report["rows"]) == 3 * (1 + 4 * 3)
+    assert all(0 <= r["refused"] + r["wrong_exam"] <= 1 for r in report["rows"])
+    assert all(("coverage" in r) == (r["task"] != "chestxray14") for r in report["rows"])
+    assert (run[0] / "scanner_shift.png").stat().st_size > 0
+    assert "Brain MRI | noise | 3" in (run[0] / "scanner_shift.md").read_text(encoding="utf-8")

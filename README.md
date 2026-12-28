@@ -148,6 +148,19 @@ python -m experiments.reliability --run runs/h2_multi_s42 --ood <folder of other
     --data-root $(cat data/processed/data_roots.txt)
 ```
 
+### When the image quality drops
+
+Another scanner changes contrast, brightness, noise and sharpness. This test alters the test images in these four
+ways, at three strengths, and measures the AUC, the share of images refused, and how often the true diagnosis is
+still in the list. The case to look for: a falling AUC with few refusals, where the model is wrong without saying so.
+
+```bash
+python -m experiments.scanner_shift --run runs/h2_multi_s42     # after experiments.reliability
+```
+
+Results come with the final runs (`notebooks/04_final_runs.ipynb` does it after training). The changes are simulated:
+they do not replace a test on images from another hospital.
+
 ## Demo
 
 Drop an image: the page detects the exam, answers or refuses, and shows where the model looked (Grad-CAM).
@@ -272,6 +285,7 @@ medical-visual-prompt-tuning/
 ├── experiments/
 │   ├── reliability.py        ✅ routing, refusal, calibration and coverage of a trained run
 │   ├── h2_multitask_vs_single.py  ✅ multi-task vs single-task table (H2)
+│   ├── scanner_shift.py      ✅ AUC and refusals when the image quality drops
 │   ├── xai_brats.py          ✅ BraTS heatmaps + tumour-overlap score (H3)
 │   ├── multitask_sampling.py ✅ multi-task balancing ablation: equal vs sqrt vs proportional
 │   ├── error_analysis.py     ✅ python -m experiments.error_analysis runs/<run_name>
