@@ -45,6 +45,8 @@ adapter layers, and look at **where the model looks** with attention maps and Gr
 - [How it works](#how-it-works)
 - [Research questions](#research-questions)
 - [Methods compared](#methods-compared)
+- [Knowing when it does not know](#knowing-when-it-does-not-know)
+- [Demo](#demo)
 - [Datasets](#datasets)
 - [Quickstart](#quickstart)
 - [Project structure](#project-structure)
@@ -99,6 +101,62 @@ the network** — while the ~86M backbone weights stay untouched and shared.
 All four share the same backbone, data, heads, training loop and metrics, so the comparison is fair.
 Metrics per task: accuracy, balanced accuracy, macro-F1, AUC-ROC — plus trainable parameters,
 training time and peak GPU memory.
+
+## Knowing when it does not know
+
+A classifier always answers, even for a photo of a cat. A medical one should not. After training, and without
+retraining anything, a small layer fitted on the validation split adds four behaviours:
+
+```mermaid
+flowchart LR
+    I["Any image"] --> F["Frozen ViT<br/>feature"]
+    F --> R{"Close to one of<br/>the 3 exams?"}
+    R -- no --> X["Refused"]
+    R -- "yes: that task's prompts" --> M["VPT model<br/>+ calibration"]
+    M --> L{"How many diagnoses<br/>are still possible?"}
+    L -- one --> A["Answer<br/>+ heatmap"]
+    L -- several --> D["List them,<br/>ask a doctor"]
+```
+
+| Behaviour | Method | Measured by |
+|---|---|---|
+| Finds the exam by itself | Mahalanobis distance to each task's features | images sent to the right task |
+| Refuses unknown images | the same distance, with a limit set on validation images | refusal rate and AUC on everyday photos, and on each modality when its task is removed |
+| Honest probabilities | temperature scaling | calibration error before / after |
+| Lists what it cannot rule out | conformal prediction, one threshold **per diagnosis** | how often the true label is in the list (target 90%), for the rarest class too |
+
+One threshold per diagnosis matters here: with a single one, the list could miss most melanomas and still look 90%
+right, because two thirds of the skin images are harmless moles.
+
+**First check on real images** (28 December 2026). The router only uses the frozen ViT, so it can be tested before
+any training. It was fitted on 60 images per task, with limits set on 40, then tested on 40 others per task and 60
+everyday photos:
+
+| Test images | Sent to the right task | Refused |
+|---|---|---|
+| Chest X-rays | 75% | 25% |
+| Brain MRI slices (3 patients) | 100% | 0% |
+| Skin lesions | 95% | 5% |
+| Everyday photos (Imagenette) | — | **100%** |
+
+No image went to a wrong task. With one exam removed from the router, all 40 of its images were refused, for each of
+the three. Too many X-rays are refused; the sample is small, and the full study on the frozen splits will replace
+these numbers.
+
+```bash
+python -m experiments.reliability --run runs/h2_multi_s42 --ood <folder of other images> \
+    --data-root $(cat data/processed/data_roots.txt)
+```
+
+## Demo
+
+Drop an image: the page detects the exam, answers or refuses, and shows where the model looked (Grad-CAM or
+attention rollout). It needs a trained run and the `reliability.npz` written by the command above.
+
+```bash
+pip install -r requirements-demo.txt
+python -m app.demo --run runs/h2_multi_s42           # add --share for a public link
+```
 
 ## Datasets
 
@@ -174,9 +232,14 @@ medical-visual-prompt-tuning/
 ├── evaluation/
 │   ├── metrics.py            ✅ accuracy, balanced acc., macro-F1, AUC, params, time, GPU memory
 │   ├── interpretability.py   ✅ attention rollout, Grad-CAM, tumour-mask overlap score
+│   ├── reliability.py        ✅ image router, temperature scaling, conformal lists of diagnoses
 │   ├── error_analysis.py     ✅ confusion matrices, per-class scores, most confident mistakes
 │   └── prompt_analysis.py    ✅ prompt norms per block, task similarity, [CLS] attention on prompts
+├── app/
+│   ├── predictor.py          ✅ one image → exam, possible diagnoses, heatmap, or a refusal
+│   └── demo.py               ✅ the web page (Gradio)
 ├── experiments/
+│   ├── reliability.py        ✅ routing, refusal, calibration and coverage of a trained run
 │   ├── h2_multitask_vs_single.py  ✅ multi-task vs single-task table (H2)
 │   ├── xai_brats.py          ✅ BraTS heatmaps + tumour-overlap score (H3)
 │   ├── multitask_sampling.py ✅ multi-task balancing ablation: equal vs sqrt vs proportional
@@ -210,7 +273,9 @@ flowchart LR
 - [x] Multi-task training loop (task sampling, loss weights, shared prompts)
 - [ ] Ablation runs (number of prompts, few-shot 1% / 10% / 100%, multi-task balancing)
 - [x] Interpretability tools: attention rollout, Grad-CAM, tumour-mask overlap score
-- [ ] Results table, report and demo (upload an image → prediction + heatmap)
+- [x] Reliability layer: automatic exam detection, refusal, calibration, lists of possible diagnoses
+- [x] Demo (upload an image → prediction + heatmap, or a refusal)
+- [ ] Final runs on Kaggle, results table and report
 
 ## Reproduce the experiments
 
@@ -223,6 +288,7 @@ Each question has its configs and its analysis script. Final numbers use seeds 4
 | BraTS ablations (prompt count, shallow vs deep, few-shot) | `python -m experiments.run_ablations --study ablation` (`configs/abl_*_brats2020.yaml`) | `python -m experiments.compare_methods --runs runs` |
 | **H2** multi-task vs. single-task | `configs/h2_multitask.yaml`, `configs/h2_single_<task>.yaml` | `python -m experiments.h2_multitask_vs_single --runs runs` |
 | **H3** interpretability | `configs/full_finetune_brats2020.yaml` and a VPT-Deep run on BraTS2020 | `python -m experiments.xai_brats --runs <run> <run> --data-root <slices>` |
+| Can it be trusted? | an `h2_multi` run | `python -m experiments.reliability --run runs/h2_multi_s42` |
 | Where does a model fail? | any run | `python -m experiments.error_analysis runs/<run_name>` |
 
 **All of it at once, on Kaggle:** [`notebooks/04_final_runs.ipynb`](notebooks/04_final_runs.ipynb) prepares the
@@ -270,6 +336,9 @@ updates than the other methods because it costs much more per step (10 epochs at
 7. Abnar & Zuidema, *Quantifying Attention Flow in Transformers*, ACL 2020 — [arXiv:2005.00928](https://arxiv.org/abs/2005.00928)
 8. Selvaraju et al., *Grad-CAM*, ICCV 2017 — [arXiv:1610.02391](https://arxiv.org/abs/1610.02391) · [pytorch-grad-cam](https://github.com/jacobgil/pytorch-grad-cam)
 9. Wang et al., *ChestX-ray8*, CVPR 2017 — [arXiv:1705.02315](https://arxiv.org/abs/1705.02315) · Menze et al., *BRATS*, IEEE TMI 2015 · Tschandl et al., *HAM10000*, Scientific Data 2018 — [arXiv:1803.10417](https://arxiv.org/abs/1803.10417)
+10. Lee et al., *A Simple Unified Framework for Detecting Out-of-Distribution Samples and Adversarial Attacks*, NeurIPS 2018 — [arXiv:1807.03888](https://arxiv.org/abs/1807.03888)
+11. Guo et al., *On Calibration of Modern Neural Networks*, ICML 2017 — [arXiv:1706.04599](https://arxiv.org/abs/1706.04599)
+12. Sadinle et al., *Least Ambiguous Set-Valued Classifiers with Bounded Error Levels*, JASA 2019 — [arXiv:1609.00451](https://arxiv.org/abs/1609.00451)
 
 Tools: [timm](https://github.com/huggingface/pytorch-image-models) · [PyTorch](https://pytorch.org) · [Weights & Biases](https://wandb.ai) · [nibabel](https://nipy.org/nibabel)
 
