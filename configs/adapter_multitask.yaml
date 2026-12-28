@@ -7,3 +7,4 @@ tasks: [chestxray14, brats2020, ham10000]
 adapter_bottleneck: 64
 adapter_scale: 0.1
 epochs: 30
+max_steps_per_epoch: 100        # same number of updates as the linear probe and VPT-Deep
