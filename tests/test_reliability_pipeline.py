@@ -90,7 +90,9 @@ def test_page_answers_and_refuses(run):
     from app.demo import build_page, respond
     diagnoser = Diagnoser(run[0], "cpu")
     image = Image.open(next(run[1]["ham10000"].rglob("*.jpg")))
+    limits, diagnoser.router.limits = diagnoser.router.limits, diagnoser.router.limits * 1e6
     answer, picture = respond(diagnoser, image, "Skin lesion")
+    diagnoser.router.limits = limits
     assert "Skin lesion" in answer and answer.count('class="row') == 5 and picture.size == (32, 32)
     diagnoser.router.limits = diagnoser.router.limits * 1e-6
     answer, picture = respond(diagnoser, image, "Detect")
@@ -135,3 +137,71 @@ def test_scanner_shift_measures_every_change(run):
     assert all(("coverage" in r) == (r["task"] != "chestxray14") for r in report["rows"])
     assert (run[0] / "scanner_shift.png").stat().st_size > 0
     assert "Brain MRI | noise | 3" in (run[0] / "scanner_shift.md").read_text(encoding="utf-8")
+
+
+def test_video_and_camera_give_one_steady_answer(run, tmp_path):
+    pytest.importorskip("gradio")
+    import cv2
+    from app.demo import CAMERA_MEMORY, look, watch
+    diagnoser = Diagnoser(run[0], "cpu")
+    image = Image.open(next(run[1]["ham10000"].rglob("*.jpg"))).convert("RGB")
+    path = str(tmp_path / "clip.avi")
+    writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"MJPG"), 10, image.size)
+    for _ in range(20):
+        writer.write(np.asarray(image)[..., ::-1])
+    writer.release()
+    diagnoser.router.limits = diagnoser.router.limits * 1e6                        # accept everything
+    steps = list(watch(diagnoser, path, "Skin lesion"))
+    assert len(steps) == 4 + 1 and "Skin lesion" in steps[-1][0] and "4 of 4 frames" in steps[-1][1]
+    assert "No video" in next(watch(diagnoser, None, "Detect"))[0]
+
+    diagnoser.router.limits = diagnoser.router.limits * 1e-12                       # now refuse everything
+    answer, line = list(watch(diagnoser, path, "Skin lesion"))[-1]
+    assert "Not a skin lesion?" in answer and "Not recognised: 0–2 s" in line and "of 4 frames" not in line
+    diagnoser.router.limits = diagnoser.router.limits * 1e12
+
+    memory = None
+    for _ in range(CAMERA_MEMORY + 2):
+        answer, memory = look(diagnoser, image, "Skin lesion", memory)
+    assert "Skin lesion" in answer and len(memory[1]) == CAMERA_MEMORY
+    assert len(look(diagnoser, image, "Detect", memory)[1][1]) == 1                   # new exam: start again
+    assert "Camera off" in look(diagnoser, None, "Detect", memory)[0]
+
+
+def test_refused_frames_do_not_set_the_sharpness_level():
+    pytest.importorskip("gradio")
+    from app.demo import read_frame
+    from app.predictor import Diagnosis
+
+    class Fake:
+        def diagnose(self, image, task, heatmap):
+            return Diagnosis(None if image.size == (64, 64) else "ham10000", {})
+
+    noise = np.random.default_rng(0).integers(0, 255, (64, 64, 3), np.uint8)
+    unknown, seen = Image.fromarray(noise), []                                       # very sharp, not medical
+    soft = Image.fromarray(noise // 8 + 100).resize((80, 80))
+    assert read_frame(Fake(), unknown, None, seen).task is None and seen == []
+    assert read_frame(Fake(), soft, None, seen).task == "ham10000" and len(seen) == 1
+
+
+def test_chosen_exam_still_warns_about_a_foreign_image():
+    pytest.importorskip("gradio")
+    from app.demo import explain
+    from app.predictor import Diagnosis
+    foreign = Diagnosis("ham10000", {"ham10000": 1.7}, {"Melanoma": 1.0}, ["Melanoma"], confident=True)
+    text = explain(foreign)
+    assert "Not a skin lesion?" in text and "Needs a doctor" not in text and "Melanoma" not in text
+    assert "Melanoma" in explain(foreign, known_exam=True)
+    foreign.scores["ham10000"] = 1.2                                                 # borderline: the choice counts
+    assert "Melanoma" in explain(foreign) and "Not a skin" not in explain(foreign)
+
+
+def test_video_says_which_moments_were_refused():
+    pytest.importorskip("gradio")
+    from app.demo import video_timeline
+    from app.predictor import Diagnosis
+    from app.video import combine
+    unknown, skin = Diagnosis(None, {}), Diagnosis("ham10000", {}, {"Melanoma": 1.0}, ["Melanoma"])
+    results = [unknown, unknown, None, skin, skin, skin, skin]
+    line = video_timeline(results, combine(results), len(results), per_second=2)
+    assert "Not recognised: 0–1 s" in line and "probability of melanoma, 4 of 7 frames" in line and "1 blurry" in line
