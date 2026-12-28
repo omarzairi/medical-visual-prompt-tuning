@@ -1,0 +1,234 @@
+"""The demo: drop any image, the model finds the type of exam, answers, shows where it looked, or refuses.
+
+    pip install -r requirements-demo.txt
+    python -m app.demo --run runs/h2_multi_s42            # http://127.0.0.1:7860
+    python -m app.demo --run runs/h2_multi_s42 --share    # public link for 1 week (use it on Kaggle)
+"""
+
+from __future__ import annotations
+
+import argparse
+from html import escape
+from pathlib import Path
+
+import gradio as gr
+import matplotlib
+import numpy as np
+from PIL import Image
+from scipy.ndimage import binary_erosion
+
+from app.predictor import Diagnoser, Diagnosis
+from app.scan import (SEQUENCES, Scan, agreement, asymmetry, hide_sequences, list_scans, load_scan,
+                      tumour_probability)
+
+EXAMS = {"chestxray14": "Chest X-ray", "brats2020": "Brain MRI", "ham10000": "Skin lesion"}
+AUTOMATIC = "Detect"
+N_ROWS = 5
+FONT = ["system-ui", "Segoe UI", "Roboto", "sans-serif"]
+THEME = gr.themes.Base(primary_hue="neutral", neutral_hue="neutral", font=FONT, radius_size="sm").set(
+    body_background_fill="white", block_border_width="0px", block_shadow="none", block_padding="0px",
+    button_primary_background_fill="#171717", button_primary_background_fill_hover="#404040",
+    button_primary_text_color="white")
+# Fixed heights: an answer, a refusal and the empty page take the same room, so nothing moves.
+CSS = """
+.gradio-container {width: 100% !important; max-width: 940px !important; margin: 0 auto !important}
+.frame {background: var(--background-fill-secondary) !important; border-radius: 6px !important}
+footer {display: none !important}
+.exam label {padding: 6px 10px !important; font-size: 13px}
+.answer {min-height: 292px; color: var(--body-text-color)}
+.answer h2 {font-size: 24px; font-weight: 600; line-height: 1.25; margin: 2px 0 6px}
+.answer p {margin: 0 0 16px; color: var(--neutral-600); font-size: 14px}
+.answer .flag {display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px;
+               background: #fde8e6; color: #9b1c13; margin-bottom: 8px}
+.answer .row {display: grid; grid-template-columns: 170px 1fr 44px; gap: 12px; align-items: center;
+              padding: 7px 0; font-size: 14px}
+.answer .row.out {color: var(--neutral-600)}
+.answer .bar {height: 6px; border-radius: 3px; background: var(--border-color-primary)}
+.answer .bar i {display: block; height: 100%; border-radius: 3px; background: var(--body-text-color)}
+.answer .row.out i {background: #a3a3a3}
+.answer .row b {font-weight: 500; text-align: right; font-variant-numeric: tabular-nums}
+.controls {align-items: center; margin: 4px 0}
+.timeline {font-size: 12px; color: var(--neutral-600); min-height: 96px}
+.timeline svg {display: block; width: 100%; height: 64px; margin-bottom: 6px}
+.note p {font-size: 12px; color: var(--neutral-600)}
+"""
+
+
+def _page(title: str, detail: str = "", flag: str = "", rows: str = "") -> str:
+    flag = f'<span class="flag">{escape(flag)}</span>' if flag else ""
+    return f'<div class="answer">{flag}<h2>{escape(title)}</h2><p>{escape(detail)}</p>{rows}</div>'
+
+
+def _rows(result: Diagnosis) -> str:
+    """The most likely labels. Grey = the model rules it out."""
+    kept = {*result.possible, *result.unverified}
+    return "".join(
+        f'<div class="row{"" if name in kept else " out"}"><span>{escape(name)}</span>'
+        f'<span class="bar"><i style="width:{100 * p:.0f}%"></i></span><b>{p:.0%}</b></div>'
+        for name, p in list(result.probabilities.items())[:N_ROWS])
+
+
+def explain(result: Diagnosis) -> str:
+    """One title, at most one line of detail. The flag is for exceptions only: refused, or not sure."""
+    if result.task is None:
+        return _page("Unknown image", "Not a chest X-ray, a brain MRI or a skin lesion. "
+                     "If it is one, choose the exam under the image.", "Refused")
+    exam, rows = EXAMS[result.task], _rows(result)
+    if result.task == "chestxray14":
+        return _page(", ".join(result.possible[:3]) or "No finding", f"{exam}. {len(result.possible)} findings to check.",
+                     rows=rows)
+    if result.confident:
+        return _page(result.possible[0], exam, rows=rows)
+    possible = len(result.possible) + len(result.unverified)
+    return _page(f"Possibly {result.possible[0].lower()}", f"{exam}. {possible} diagnoses are still possible.",
+                 "Needs a doctor", rows)
+
+
+def overlay(result: Diagnosis) -> Image.Image:
+    """The heatmap over the image; cold areas stay untouched so the image remains readable."""
+    image = np.asarray(result.image, float)
+    if result.task == "brats2020":                      # show FLAIR, not the 3 modalities as colours
+        image = np.repeat(image[..., :1], 3, axis=2)
+    heat = 255 * matplotlib.colormaps["inferno"](0.25 + 0.65 * result.heatmap)[..., :3]
+    strength = 0.65 * result.heatmap[..., None]
+    return Image.fromarray(((1 - strength) * image + strength * heat).astype(np.uint8))
+
+
+def respond(diagnoser: Diagnoser, image: Image.Image | None, exam: str) -> tuple[str, Image.Image | None]:
+    if image is None:
+        return _page("No image yet"), None
+    task = next((t for t, name in EXAMS.items() if name == exam), None)
+    result = diagnoser.diagnose(image, task)
+    return explain(result), None if result.heatmap is None else overlay(result)
+
+
+VIEWS = ("MRI", "Doctor's outline", "Left/right difference")
+
+
+def timeline(scan: Scan, probabilities: list[float], position: int) -> str:
+    """One bar per slice: tumour probability. The red line under it is the doctor's outline."""
+    n = len(scan.slices)
+    bars = "".join(f'<rect x="{i}" y="{50 * (1 - p):.1f}" width="0.8" height="{50 * p:.1f}" '
+                   f'fill="{"#171717" if i == position else "#a3a3a3"}"/>' for i, p in enumerate(probabilities))
+    truth = "".join(f'<rect x="{i}" y="55" width="1" height="4" fill="#c0392b"/>'
+                    for i in np.flatnonzero(scan.has_tumour))
+    text = "Bars: tumour probability per slice. Red: slices where doctors outlined a tumour."
+    score = agreement(probabilities, scan.has_tumour) if len(probabilities) == n else None
+    if score is not None:
+        text += f" Agreement (AUC): {score:.2f}."
+    return (f'<div class="timeline"><svg viewBox="0 0 {n} 60" preserveAspectRatio="none">{bars}{truth}</svg>'
+            f'{text}</div>')
+
+
+def scan_picture(scan: Scan, position: int, shown: list[str], view: str) -> Image.Image:
+    """The first sequence shown, turned so that the brain stands upright."""
+    image = scan.slices[position]
+    grey = image[..., SEQUENCES.index(next(s for s in SEQUENCES if s in shown))].astype(float)
+    picture = np.repeat(grey[..., None], 3, axis=2)
+    if view == VIEWS[1]:
+        inside = scan.masks[position] > 0
+        edge = inside & ~binary_erosion(inside)
+        picture[edge] = (231, 76, 60)
+    elif view == VIEWS[2]:
+        heat = asymmetry(hide_sequences(image, shown))[..., None]
+        picture = (1 - 0.7 * heat) * picture + 0.7 * heat * 255 * matplotlib.colormaps["inferno"](
+            0.25 + 0.65 * heat[..., 0])[..., :3]
+    return Image.fromarray(np.rot90(picture).astype(np.uint8)).resize((480, 480))
+
+
+def play(diagnoser: Diagnoser, root: Path, patient: str, shown: list[str], view: str):
+    """Read the scan from bottom to top; the page updates after every slice. Controls unlock at the end."""
+    scan, results = load_scan(root, patient, step=2), []
+    for i, image in enumerate(scan.slices):
+        results.append(diagnoser.diagnose(Image.fromarray(hide_sequences(image, shown)), "brats2020", heatmap=None))
+        state = (scan, shown, list(results))               # a copy: later slices must not change it
+        done = i == len(scan.slices) - 1
+        yield (gr.Slider(value=i, maximum=len(scan.slices) - 1, interactive=done), gr.Radio(interactive=done),
+               gr.Button(interactive=done), *show_slice(state, i, view), state)
+
+
+def show_slice(state, position: int, view: str) -> tuple[Image.Image | None, str, str]:
+    if state is None:
+        return None, _page("No scan yet", "Choose a patient and press Start scan."), ""
+    scan, shown, results = state
+    i = min(int(position), len(results) - 1)
+    probabilities = [tumour_probability(r.probabilities) for r in results]
+    return scan_picture(scan, i, shown, view), explain(results[i]), timeline(scan, probabilities, i)
+
+
+def build_scan_tab(diagnoser: Diagnoser, scans: Path) -> None:
+    patients = list_scans(scans)
+    if not patients:
+        raise ValueError(f"no test patient in {scans}")
+    state = gr.State()
+    with gr.Row(elem_classes="controls"):
+        patient = gr.Dropdown(patients, value=patients[0], show_label=False, container=False, min_width=200)
+        shown = gr.CheckboxGroup(SEQUENCES, value=list(SEQUENCES), show_label=False, container=False,
+                                 min_width=240, elem_classes="exam")
+        start = gr.Button("Start scan", variant="primary", size="md", min_width=120, scale=0)
+    with gr.Row(equal_height=False):
+        with gr.Column(min_width=280):
+            picture = gr.Image(show_label=False, height=300, interactive=False, buttons=[], elem_classes="frame")
+            position = gr.Slider(0, 1, 0, step=1, label="Slice", interactive=False, buttons=[])
+            view = gr.Radio(VIEWS, value=VIEWS[0], show_label=False, container=False, elem_classes="exam")
+        with gr.Column(min_width=280):
+            answer = gr.HTML(_page("No scan yet", "Choose a patient and press Start scan."))
+            line = gr.HTML('<div class="timeline"></div>')
+    outputs = [picture, answer, line]
+    shown.change(lambda s: gr.Button(interactive=bool(s)), shown, start, show_progress="hidden")
+    start.click(lambda *values: (yield from play(diagnoser, scans, *values)), [patient, shown, view],
+                [position, view, start, *outputs, state], show_progress="hidden")
+    position.input(show_slice, [state, position, view], outputs, show_progress="hidden")
+    view.input(show_slice, [state, position, view], outputs, show_progress="hidden")
+
+
+def build_image_tab(diagnoser: Diagnoser, examples: Path | None) -> None:
+    with gr.Row(equal_height=False):
+        with gr.Column(min_width=280):
+            image = gr.Image(type="pil", show_label=False, height=300, sources=["upload"], buttons=[],
+                             elem_classes="frame")
+            exam = gr.Radio([AUTOMATIC, *EXAMS.values()], value=AUTOMATIC, show_label=False, container=False,
+                            elem_classes="exam")
+            if examples is not None:
+                paths = sorted(str(p) for p in examples.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg"))
+                gr.Examples(paths, image, label="Examples")
+        with gr.Column(min_width=280):
+            answer = gr.HTML(_page("No image yet"))
+            picture = gr.Image(show_label=False, height=260, interactive=False, buttons=[],
+                               elem_classes="frame")
+    for source in (image, exam):
+        source.change(lambda *values: respond(diagnoser, *values), [image, exam], [answer, picture],
+                      show_progress="hidden")
+
+
+def build_page(diagnoser: Diagnoser, examples: Path | None = None, scans: Path | None = None) -> gr.Blocks:
+    with gr.Blocks(title="Medical image demo") as page:
+        gr.Markdown("# Medical image demo")
+        if scans is None:
+            build_image_tab(diagnoser, examples)
+        else:
+            with gr.Tab("Image"):
+                build_image_tab(diagnoser, examples)
+            with gr.Tab("Live scan"):
+                build_scan_tab(diagnoser, scans)
+        gr.Markdown("Research demo, not a medical device.", elem_classes="note")
+    return page
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Web demo of a trained 3-task run.")
+    parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--examples", type=Path, default=None, help="folder of images to show as examples")
+    parser.add_argument("--scans", type=Path, default=None, help="preprocessed BraTS2020 folder: adds the live scan")
+    parser.add_argument("--share", action="store_true", help="also create a public link")
+    parser.add_argument("--port", type=int, default=None)
+    args = parser.parse_args()
+    if args.scans and not (args.scans / "index.csv").exists():
+        parser.error(f"no index.csv in {args.scans}: run `python -m data.brats_loader` first")
+    allowed = [str(args.examples.resolve())] if args.examples else None
+    page = build_page(Diagnoser(args.run), args.examples, args.scans)
+    page.launch(share=args.share, server_port=args.port, theme=THEME, css=CSS, allowed_paths=allowed)
+
+
+if __name__ == "__main__":
+    main()
