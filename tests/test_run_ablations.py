@@ -138,7 +138,8 @@ def test_all_studies_train_every_run_once_and_one_seed_at_a_time():
     runs = plan("all", [42, 43])
     names = [r.name for r in runs]
     assert len(names) == len(set(names))                  # runs shared by two studies appear once
-    expected = {r.name for study in ("h1", "h2", "h3", "balancing", "ablation") for r in plan(study, [42, 43])}
+    expected = {r.name for study in ("h1", "h2", "h3", "balancing", "ablation", "sequences")
+                for r in plan(study, [42, 43])}
     assert set(names) == expected
     half = len(names) // 2
     assert all(n.endswith("_s42") for n in names[:half])  # a full first seed before the second
