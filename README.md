@@ -104,7 +104,7 @@ training time and peak GPU memory.
 
 | Dataset | Images | Task | Frozen split (train / val / test) | Get it |
 |---|---|---|---|---|
-| **ChestX-ray14** | 112,120 X-rays · 30,805 patients | 14 pathologies, multi-label | by patient, [coming](https://github.com/omarzairi/medical-visual-prompt-tuning/issues/18) | Kaggle `nih-chest-xrays/data` · [NIH](https://nihcc.app.box.com/v/ChestXray-NIHCC) |
+| **ChestX-ray14** | 112,120 X-rays · 30,805 patients | 14 pathologies, multi-label | 17,760 / 1,864 / 5,369 images, by patient | Kaggle `nih-chest-xrays/data` · [NIH](https://nihcc.app.box.com/v/ChestXray-NIHCC) |
 | **BraTS2020** | 369 patients, 3D MRI → 2D slices | 4 tumour classes | 257 / 56 / 56 patients | Kaggle `awsaf49/brats20-dataset-training-validation` · [UPenn](https://www.med.upenn.edu/cbica/brats2020/data.html) |
 | **HAM10000** | 10,015 dermoscopy images | 7 lesion types | 6,959 / 1,529 / 1,527 images, by lesion | Kaggle `kmader/skin-cancer-mnist-ham10000` · [Harvard Dataverse](https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/DBW86T) |
 
