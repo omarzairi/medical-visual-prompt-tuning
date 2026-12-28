@@ -38,7 +38,7 @@ from data.common import TASKS
 from training.engine import SAMPLING_EXPONENT
 
 REPO = Path(__file__).resolve().parents[1]
-STUDIES = ("h1", "h2", "h3", "balancing", "ablation", "all")
+STUDIES = ("h1", "h2", "h3", "balancing", "ablation", "sequences", "all")
 DEFAULT_SEEDS = (42, 43, 44)
 PROMPT_COUNTS = (1, 5, 10, 50)
 TRAIN_FRACTIONS = (0.01, 0.1, 1.0)
@@ -55,6 +55,7 @@ H2_CONFIGS = {"h2_multi": "configs/h2_multitask.yaml",
               **{f"h2_single_{task}": f"configs/h2_single_{task}.yaml" for task in TASKS}}
 H3_CONFIGS = {"h3_full_finetune_brats2020": "configs/full_finetune_brats2020.yaml",
               "h2_single_brats2020": "configs/h2_single_brats2020.yaml"}
+SEQUENCES_CONFIG = "configs/h2_single_brats2020.yaml"
 BALANCING_CONFIG = "configs/vpt_deep_multitask.yaml"
 ABLATION_CONFIGS = {
     "vpt_deep": "configs/abl_vpt_deep_brats2020.yaml",
@@ -106,12 +107,18 @@ def balancing_runs() -> list[Run]:
     return [Run(f"mts_{s}", BALANCING_CONFIG, (f"task_sampling={s}",)) for s in SAMPLING_EXPONENT]
 
 
+def sequences_runs() -> list[Run]:
+    """Trained on complete exams (H2's BraTS2020 run) against trained with half of the slices incomplete."""
+    return [Run("h2_single_brats2020", SEQUENCES_CONFIG),
+            Run("seq_dropout_brats2020", SEQUENCES_CONFIG, ("sequence_dropout=0.5",))]
+
+
 def study_runs(study: str) -> list[Run]:
     """The runs of one seed of a study, without the seed. "all" keeps one copy of the shared runs."""
     if study == "all":
         return list({r.name: r for s in STUDIES if s != "all" for r in study_runs(s)}.values())
     return {"h1": h1_runs, "h2": lambda: _runs(H2_CONFIGS), "h3": lambda: _runs(H3_CONFIGS),
-            "balancing": balancing_runs, "ablation": ablation_runs}[study]()
+            "balancing": balancing_runs, "ablation": ablation_runs, "sequences": sequences_runs}[study]()
 
 
 def plan(study: str, seeds: Sequence[int], only: Sequence[str] = (), shard: tuple[int, int] = (1, 1)) -> list[Run]:

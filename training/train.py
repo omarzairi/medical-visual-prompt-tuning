@@ -20,8 +20,10 @@ import numpy as np
 import timm
 import torch
 from torch.utils.data import DataLoader
+from torchvision import transforms
 
 from data import build_dataset
+from data.brats_loader import SequenceDropout
 from data.common import build_transforms, get_task
 from data.few_shot import few_shot_subset
 from data.ham10000_loader import class_weights
@@ -62,6 +64,8 @@ def main(argv: list[str] | None = None, allowed_methods: set[str] | None = None)
         split_csv = split_csv if split_csv is not None and split_csv.exists() else None
         for split in loaders:
             transform = build_transforms(cfg.image_size, mean, std, train=split == "train")
+            if split == "train" and task.name == "brats2020" and cfg.sequence_dropout > 0:
+                transform = transforms.Compose([SequenceDropout(cfg.sequence_dropout), transform])
             ds = build_dataset(task.name, cfg.data_root[task.name], split, transform, split_csv, cfg.seed)
             if split == "train":
                 ds = few_shot_subset(ds, task.name, cfg.train_fraction)   # val and test stay complete

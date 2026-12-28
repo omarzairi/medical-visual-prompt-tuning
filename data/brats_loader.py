@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import warnings
+from itertools import combinations
 from pathlib import Path
 from typing import Callable, Sequence
 
@@ -248,6 +249,32 @@ def balance_slices(df: pd.DataFrame, seed: int = SELECTION_SEED) -> pd.DataFrame
 
 
 # ---------------------------------------------------------------- dataset
+
+# Every non-empty set of sequences, the complete one first.
+SEQUENCE_SETS = tuple(s for n in (3, 2, 1) for s in combinations(MODALITIES, n))
+
+
+class KeepSequences:
+    """PIL slice -> the same slice with the other sequences blank, as if the patient never had them."""
+
+    def __init__(self, kept: Sequence[str]):
+        self.factor = np.array([m in kept for m in MODALITIES], np.uint8)
+
+    def __call__(self, image: Image.Image) -> Image.Image:
+        return Image.fromarray(np.asarray(image) * self.factor)
+
+
+class SequenceDropout:
+    """Training only: with probability `p`, hide one or two of the three sequences, all cases equally likely."""
+
+    def __init__(self, p: float):
+        self.p = p
+
+    def __call__(self, image: Image.Image) -> Image.Image:
+        if torch.rand(1).item() >= self.p:
+            return image
+        return KeepSequences(SEQUENCE_SETS[1 + int(torch.randint(len(SEQUENCE_SETS) - 1, (1,)))])(image)
+
 
 class BraTS2020SliceDataset(Dataset):
     """dataset[i] -> (FloatTensor[3, H, W], LongTensor label, 1). `root` is a preprocessed folder.

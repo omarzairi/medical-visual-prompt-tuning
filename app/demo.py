@@ -20,10 +20,17 @@ from scipy.ndimage import binary_erosion
 from app.predictor import Diagnoser, Diagnosis
 from app.scan import (SEQUENCES, Scan, agreement, asymmetry, hide_sequences, list_scans, load_scan,
                       tumour_probability)
+from app.video import combine, is_blurry, read_frames, sharpness
 
 EXAMS = {"chestxray14": "Chest X-ray", "brats2020": "Brain MRI", "ham10000": "Skin lesion"}
 AUTOMATIC = "Detect"
 N_ROWS = 5
+FRAMES_PER_SECOND = 2                                          # frames read in a video
+VIDEO_BARS = 60                                                # width of the timeline while a video is read
+# Router score accepted when the exam is chosen by hand (1 when it is detected). In our first check, 90% of the
+# X-rays were below 1.15 and every everyday photo above 1.5. To be set again on the full validation data.
+CHOSEN_EXAM_LIMIT = 1.3
+CAMERA_MEMORY = 8                                              # camera: the answer covers the last 8 images
 FONT = ["system-ui", "Segoe UI", "Roboto", "sans-serif"]
 THEME = gr.themes.Base(primary_hue="neutral", neutral_hue="neutral", font=FONT, radius_size="sm").set(
     body_background_fill="white", block_border_width="0px", block_shadow="none", block_padding="0px",
@@ -68,15 +75,28 @@ def _rows(result: Diagnosis) -> str:
         for name, p in list(result.probabilities.items())[:N_ROWS])
 
 
-def explain(result: Diagnosis) -> str:
+def does_not_fit(result: Diagnosis) -> bool:
+    """The exam was chosen by hand, but the image is too far from what the model learned."""
+    return result.task is not None and result.scores.get(result.task, 0) > CHOSEN_EXAM_LIMIT
+
+
+def _not_this_exam(task: str) -> str:
+    name = "skin lesion" if task == "ham10000" else EXAMS[task].replace("Chest", "chest").replace("Brain", "brain")
+    return _page(f"Not a {name}?", "This image is unlike the ones the model learned from, so it gives no answer.",
+                 "Refused")
+
+
+def explain(result: Diagnosis, known_exam: bool = False) -> str:
     """One title, at most one line of detail. The flag is for exceptions only: refused, or not sure."""
     if result.task is None:
         return _page("Unknown image", "Not a chest X-ray, a brain MRI or a skin lesion. "
                      "If it is one, choose the exam under the image.", "Refused")
     exam, rows = EXAMS[result.task], _rows(result)
+    if not known_exam and does_not_fit(result):
+        return _not_this_exam(result.task)
     if result.task == "chestxray14":
-        return _page(", ".join(result.possible[:3]) or "No finding", f"{exam}. {len(result.possible)} findings to check.",
-                     rows=rows)
+        return _page(", ".join(result.possible[:3]) or "No finding",
+                     f"{exam}. {len(result.possible)} findings to check.", rows=rows)
     if result.confident:
         return _page(result.possible[0], exam, rows=rows)
     possible = len(result.possible) + len(result.unverified)
@@ -94,11 +114,14 @@ def overlay(result: Diagnosis) -> Image.Image:
     return Image.fromarray(((1 - strength) * image + strength * heat).astype(np.uint8))
 
 
+def _task(exam: str) -> str | None:
+    return next((t for t, name in EXAMS.items() if name == exam), None)
+
+
 def respond(diagnoser: Diagnoser, image: Image.Image | None, exam: str) -> tuple[str, Image.Image | None]:
     if image is None:
         return _page("No image yet"), None
-    task = next((t for t, name in EXAMS.items() if name == exam), None)
-    result = diagnoser.diagnose(image, task)
+    result = diagnoser.diagnose(image, _task(exam))
     return explain(result), None if result.heatmap is None else overlay(result)
 
 
@@ -153,7 +176,7 @@ def show_slice(state, position: int, view: str) -> tuple[Image.Image | None, str
     scan, shown, results = state
     i = min(int(position), len(results) - 1)
     probabilities = [tumour_probability(r.probabilities) for r in results]
-    return scan_picture(scan, i, shown, view), explain(results[i]), timeline(scan, probabilities, i)
+    return scan_picture(scan, i, shown, view), explain(results[i], known_exam=True), timeline(scan, probabilities, i)
 
 
 def build_scan_tab(diagnoser: Diagnoser, scans: Path) -> None:
@@ -182,6 +205,106 @@ def build_scan_tab(diagnoser: Diagnoser, scans: Path) -> None:
     view.input(show_slice, [state, position, view], outputs, show_progress="hidden")
 
 
+def _moments(flags: list[bool], per_second: float) -> str:
+    """[True, True, False] at 2 frames per second -> "0–1 s"."""
+    edges = np.flatnonzero(np.diff([0, *map(int, flags), 0]))
+    return ", ".join(f"{start / per_second:g}–{end / per_second:g} s" for start, end in edges.reshape(-1, 2))
+
+
+def video_timeline(results: list[Diagnosis | None], answer: Diagnosis | None, total: int,
+                   per_second: float = FRAMES_PER_SECOND) -> str:
+    """One bar per frame: probability of the final diagnosis. Red marks: refused. Gaps: blurry."""
+    top = next(iter(answer.probabilities), None) if answer else None
+    mri = answer is not None and answer.task == "brats2020"    # there, the bars show the tumour of any kind
+    unknown = [r is not None and r.task is None for r in results]
+    bars, used = "", 0
+    for i, r in enumerate(results):
+        if unknown[i]:
+            bars += f'<rect x="{i}" y="55" width="0.8" height="4" fill="#c0392b"/>'
+        elif r is not None and top in r.probabilities:
+            height = 50 * (tumour_probability(r.probabilities) if mri else r.probabilities[top])
+            used += 1
+            bars += f'<rect x="{i}" y="{50 - height:.1f}" width="0.8" height="{height:.1f}" fill="#171717"/>'
+    name = "tumour" if mri else top
+    text = [f"Bars: probability of {escape(name.lower())}, {used} of {len(results)} frames"] if top \
+        else [f"{len(results)} frames"]
+    if any(r is None for r in results):
+        text.append(f"{sum(r is None for r in results)} blurry")
+    if any(unknown):
+        text.append(f"Not recognised: {_moments(unknown, per_second)}")
+    return (f'<div class="timeline"><svg viewBox="0 0 {max(total, len(results), 1)} 60" preserveAspectRatio="none">'
+            f'{bars}</svg>{". ".join(text)}.</div>')
+
+
+def read_frame(diagnoser: Diagnoser, image: Image.Image, task: str | None, seen: list[float]) -> Diagnosis | None:
+    """The answer for one frame, None if it is blurry. `seen` holds the sharpness of the frames so far."""
+    value = sharpness(image)
+    result = None if is_blurry(value, seen) else diagnoser.diagnose(image, task, heatmap=None)
+    if result is not None and does_not_fit(result):
+        result = Diagnosis(None, result.scores, image=result.image)
+    if result is None or result.task is not None:              # an unknown scene says nothing about the exam
+        seen.append(value)
+    return result
+
+
+def explain_frames(results: list[Diagnosis | None], task: str | None = None) -> str:
+    answer = combine(results)
+    if answer is not None and answer.task is None and task is not None:
+        return _not_this_exam(task)
+    return _page("Too blurry", "Hold the camera still.") if answer is None else explain(answer)
+
+
+def watch(diagnoser: Diagnoser, path: str | None, exam: str):
+    """Read a video file; the answer gets steadier as frames come in."""
+    if path is None:
+        yield _page("No video yet"), '<div class="timeline"></div>'
+        return
+    task, results, seen = _task(exam), [], []
+    for _, image in read_frames(path, FRAMES_PER_SECOND):
+        results.append(read_frame(diagnoser, image, task, seen))
+        yield explain_frames(results, task), video_timeline(results, combine(results), VIDEO_BARS)
+    yield explain_frames(results, task), video_timeline(results, combine(results), len(results))
+
+
+def look(diagnoser: Diagnoser, image: Image.Image | None, exam: str, memory: tuple | None):
+    """One camera image. The answer covers the last few seconds; changing the exam starts again."""
+    if image is None:
+        return _page("Camera off"), None
+    old_exam, results, seen = memory or (exam, [], [])
+    results, seen = (list(results), list(seen)) if old_exam == exam else ([], [])
+    results.append(read_frame(diagnoser, image, _task(exam), seen))
+    results, seen = results[-CAMERA_MEMORY:], seen[-CAMERA_MEMORY:]
+    return explain_frames(results, _task(exam)), (exam, results, seen)
+
+
+def build_video_tab(diagnoser: Diagnoser) -> None:
+    with gr.Row(equal_height=False):
+        with gr.Column(min_width=280):
+            video = gr.Video(show_label=False, height=300, sources=["upload"], buttons=[], elem_classes="frame")
+            exam = gr.Radio([AUTOMATIC, *EXAMS.values()], value=AUTOMATIC, show_label=False, container=False,
+                            elem_classes="exam")
+        with gr.Column(min_width=280):
+            answer = gr.HTML(_page("No video yet"))
+            line = gr.HTML('<div class="timeline"></div>')
+    for source in (video, exam):
+        source.change(lambda *values: (yield from watch(diagnoser, *values)), [video, exam], [answer, line],
+                      show_progress="hidden", trigger_mode="always_last")
+
+
+def build_camera_tab(diagnoser: Diagnoser) -> None:
+    memory = gr.State()
+    with gr.Row(equal_height=False):
+        with gr.Column(min_width=280):
+            camera = gr.Image(type="pil", show_label=False, height=300, sources=["webcam"], streaming=True, buttons=[],
+                              elem_classes="frame")
+            exam = gr.Radio([AUTOMATIC, *EXAMS.values()], value=AUTOMATIC, show_label=False, container=False,
+                            elem_classes="exam")
+        with gr.Column(min_width=280):
+            answer = gr.HTML(_page("Camera off"))
+    camera.stream(lambda *values: look(diagnoser, *values), [camera, exam, memory], [answer, memory],
+                  stream_every=1, show_progress="hidden", concurrency_limit=1)
+
+
 def build_image_tab(diagnoser: Diagnoser, examples: Path | None) -> None:
     with gr.Row(equal_height=False):
         with gr.Column(min_width=280):
@@ -204,11 +327,13 @@ def build_image_tab(diagnoser: Diagnoser, examples: Path | None) -> None:
 def build_page(diagnoser: Diagnoser, examples: Path | None = None, scans: Path | None = None) -> gr.Blocks:
     with gr.Blocks(title="Medical image demo") as page:
         gr.Markdown("# Medical image demo")
-        if scans is None:
+        with gr.Tab("Image"):
             build_image_tab(diagnoser, examples)
-        else:
-            with gr.Tab("Image"):
-                build_image_tab(diagnoser, examples)
+        with gr.Tab("Video"):
+            build_video_tab(diagnoser)
+        with gr.Tab("Camera"):
+            build_camera_tab(diagnoser)
+        if scans is not None:
             with gr.Tab("Live scan"):
                 build_scan_tab(diagnoser, scans)
         gr.Markdown("Research demo, not a medical device.", elem_classes="note")
