@@ -26,6 +26,15 @@ def test_scan_is_read_in_anatomical_order_with_its_masks(root):
     scan = load_scan(root, "P1")
     assert scan.depths == [10, 11, 12] and [s[0, 0, 0] for s in scan.slices] == [10, 11, 12]
     assert scan.has_tumour.tolist() == [False, True, False]
+    assert load_scan(root, "P1", step=2).depths == [10, 12]
+
+
+def test_only_unseen_patients_are_offered(root):
+    split = root / "split.csv"
+    split.write_text("patient_id,split\nP1,train\n")
+    assert list_scans(root, split) == []
+    split.write_text("patient_id,split\nP1,test\n")
+    assert list_scans(root, split) == ["P1"]
 
 
 def test_hidden_sequence_is_blank_and_the_others_are_untouched():

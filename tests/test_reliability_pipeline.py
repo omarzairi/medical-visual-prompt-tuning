@@ -108,3 +108,20 @@ def test_flag_only_marks_exceptions():
     unsure = Diagnosis("ham10000", {}, probabilities, ["Melanoma", "Nevus (mole)"])
     assert 'class="flag"' not in explain(sure) and "row out" in explain(sure)
     assert "Needs a doctor" in explain(unsure) and "2 diagnoses" in explain(unsure)
+
+
+def test_live_scan_fills_the_timeline_slice_by_slice(run):
+    pytest.importorskip("gradio")
+    from app.demo import VIEWS, build_page, play, show_slice
+    from app.scan import list_scans, load_scan
+    root = run[1]["brats2020"]
+    patient, diagnoser = list_scans(root)[0], Diagnoser(run[0], "cpu")
+    steps = list(play(diagnoser, root, patient, ["FLAIR"], VIEWS[0]))
+    n = len(load_scan(root, patient, step=2).slices)
+    assert len(steps) == n and [len(s[-1][2]) for s in steps[:2]] == [1, 2][:n]
+    assert [s[2].interactive for s in steps] == [False] * (n - 1) + [True]     # Start unlocks at the end
+    for view in VIEWS:
+        picture, answer, line = show_slice(steps[-1][-1], 0, view)
+        assert picture.size == (480, 480) and "Brain MRI" in answer and line.count('width="0.8"') == n
+    assert show_slice(None, 0, VIEWS[0])[0] is None
+    assert build_page(diagnoser, scans=root) is not None

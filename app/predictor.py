@@ -61,8 +61,8 @@ class Diagnoser:
         self.crop = transforms.Compose([transforms.Resize(self.cfg.image_size),
                                         transforms.CenterCrop(self.cfg.image_size)])
 
-    def diagnose(self, image: Image.Image, task: str | None = None, heatmap: str = "gradcam") -> Diagnosis:
-        """`task` skips the automatic choice (and the refusal). `heatmap`: "gradcam" or "rollout"."""
+    def diagnose(self, image: Image.Image, task: str | None = None, heatmap: str | None = "gradcam") -> Diagnosis:
+        """`task` skips the automatic choice (and the refusal). `heatmap`: "gradcam", "rollout" or None."""
         x = self.transform(image)[None].to(self.device)
         with torch.no_grad():
             feature = self.model.backbone(x).float().cpu().numpy()
@@ -83,6 +83,8 @@ class Diagnoser:
         result.possible = [names[k] for k in order if keep[k] and (thresholds[k] > 0 or k == order[0])]
         result.unverified = [names[k] for k in order if keep[k] and names[k] not in result.possible]
         result.confident = not spec.multilabel and int(keep.sum()) == 1
+        if heatmap is None:
+            return result
         result.heatmap = (gradcam(self.model, x[0], spec.task_id, target=int(order[0])) if heatmap == "gradcam"
                           else attention_rollout(self.model, x[0], spec.task_id).cpu()).numpy()
         return result

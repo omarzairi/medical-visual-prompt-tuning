@@ -6,11 +6,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 from sklearn.metrics import roc_auc_score
 
-from data.brats_loader import load_index
+from data.brats_loader import DEFAULT_SPLIT_CSV, load_index
 
 SEQUENCES = ("FLAIR", "T1ce", "T2")                            # the 3 image channels, in this order
 
@@ -27,13 +28,19 @@ class Scan:
         return np.array([bool((m > 0).any()) for m in self.masks])
 
 
-def list_scans(root: Path) -> list[str]:
-    return sorted(load_index(Path(root)).patient_id.unique())
+def list_scans(root: Path, split_csv: Path = DEFAULT_SPLIT_CSV) -> list[str]:
+    """Test patients only, never seen in training. All of them if the split file knows none of the patients."""
+    patients = sorted(load_index(Path(root)).patient_id.unique())
+    split = pd.read_csv(split_csv).set_index("patient_id").split
+    if not split.index.isin(patients).any():
+        return patients
+    return [p for p in patients if split.get(p) == "test"]
 
 
-def load_scan(root: Path, patient: str) -> Scan:
+def load_scan(root: Path, patient: str, step: int = 1) -> Scan:
+    """`step=2` keeps every second slice (BraTS slices are 1 mm apart)."""
     root, index = Path(root), load_index(Path(root))
-    rows = index[index.patient_id == patient].sort_values("z")
+    rows = index[index.patient_id == patient].sort_values("z").iloc[::step]
     if rows.empty:
         raise ValueError(f"no slice of {patient!r} in {root}")
     read = lambda folder, name: np.asarray(Image.open(root / folder / f"{name}.png"))  # noqa: E731
