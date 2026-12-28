@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from experiments.run_ablations import (
-    Run, ablation_runs, command, data_root_overrides, h1_runs, main, plan, run_all,
+    Run, ablation_runs, command, data_root_overrides, h1_runs, main, parse_shard, plan, run_all,
 )
 from training import train
 from training.config import load_config
@@ -75,7 +75,7 @@ def test_plan_names_seeds_and_filter():
     assert _config(runs[-1]).seed == 43
     assert [r.name for r in plan("h1", [7], only=["adapter"])] == ["h1_adapter_s7"]
     with pytest.raises(ValueError, match="h1"):
-        plan("h3", [42])
+        plan("h9", [42])
 
 
 def test_data_root_overrides():
@@ -118,3 +118,57 @@ def test_dry_run_trains_nothing(tmp_path, capsys):
                  "--data-root", "brats2020=/kaggle/working/brats2020"], runner=runner) == 0
     out = capsys.readouterr().out
     assert "13 runs" in out and "data_root.brats2020=/kaggle/working/brats2020" in out
+
+
+def test_h2_h3_and_balancing_runs():
+    h2 = {r.name: _config(r) for r in plan("h2", [42])}
+    assert set(h2) == {"h2_multi_s42", "h2_single_chestxray14_s42", "h2_single_brats2020_s42", "h2_single_ham10000_s42"}
+    assert all((c.n_prompts, c.n_shared_prompts, c.max_steps_per_epoch) == (10, 5, 100) for c in h2.values())
+    h3 = {r.name: _config(r) for r in plan("h3", [42])}
+    assert {n: (c.method, c.tasks) for n, c in h3.items()} == {
+        "h3_full_finetune_brats2020_s42": ("full_finetune", ["brats2020"]),
+        "h2_single_brats2020_s42": ("vpt_deep", ["brats2020"])}
+    balancing = {r.name: _config(r) for r in plan("balancing", [43])}
+    assert {n: c.task_sampling for n, c in balancing.items()} == {
+        "mts_equal_s43": "equal", "mts_sqrt_s43": "sqrt", "mts_proportional_s43": "proportional"}
+    assert all(len(c.tasks) == 3 and c.seed == 43 for c in balancing.values())
+
+
+def test_all_studies_train_every_run_once_and_one_seed_at_a_time():
+    runs = plan("all", [42, 43])
+    names = [r.name for r in runs]
+    assert len(names) == len(set(names))                  # runs shared by two studies appear once
+    expected = {r.name for study in ("h1", "h2", "h3", "balancing", "ablation") for r in plan(study, [42, 43])}
+    assert set(names) == expected
+    half = len(names) // 2
+    assert all(n.endswith("_s42") for n in names[:half])  # a full first seed before the second
+
+
+def test_shards_cover_all_runs_without_overlap():
+    names = [r.name for r in plan("all", [42, 43, 44])]
+    shards = [[r.name for r in plan("all", [42, 43, 44], shard=(k, 4))] for k in range(1, 5)]
+    assert sorted(n for shard in shards for n in shard) == sorted(names)
+    assert max(map(len, shards)) - min(map(len, shards)) <= 1
+
+
+def test_parse_shard():
+    assert parse_shard("2/4") == (2, 4)
+    for bad in ("0/4", "5/4", "2", "a/b"):
+        with pytest.raises(ValueError, match="shard"):
+            parse_shard(bad)
+
+
+def test_run_all_stops_before_the_time_limit(tmp_path):
+    """Each run lasts 4 h: with an 11 h limit a third run would end at 12 h, so it is not started."""
+    now = [0.0]
+
+    def runner(cmd):
+        now[0] += 4 * 3600
+        name = next(a.split("=", 1)[1] for a in cmd if a.startswith("run_name="))
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "results.json").write_text("{}")
+        return 0
+
+    runs = [Run(f"{x}_s42", "c.yaml") for x in "abcd"]
+    summary = run_all(runs, tmp_path, runner=runner, max_hours=11, clock=lambda: now[0])
+    assert summary["done"] == ["a_s42", "b_s42"] and summary["left"] == ["c_s42", "d_s42"]
