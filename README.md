@@ -191,6 +191,22 @@ and 240 MRI slices. Both medical images come from the test split, were chosen as
 diagnosis is the true label. Images: HAM10000 `ISIC_0025097` (Tschandl et al. 2018, CC BY-NC 4.0) and BraTS2020;
 screenshots show them resized, with a heatmap added.</sub>
 
+### Video and camera
+
+The same model reads two frames per second, skips the blurry ones and gives one answer for the whole video.
+
+![Video of a brain MRI: possibly enhancing tumour, with the tumour probability of every frame](docs/assets/demo-video.png)
+
+- **Skin and X-ray:** the answer is the mean over the frames. **Brain MRI:** every frame is another slice, so only the
+  three most suspicious slices in a row count. Otherwise the healthy slices would hide the tumour.
+- **Images the model does not know are refused**, even if you choose the exam yourself.
+- **Camera:** the answer covers the last 8 images. The model learned from dermoscope images, so it will refuse many
+  ordinary webcam pictures.
+
+<sub>Same preview model. The video shows the real scan of BraTS2020 test patient 240, slice after slice. A brain MRI
+video from another hospital, with other sequences and the skull visible, was refused: the model only knows scans
+prepared like BraTS2020. The 90% guarantee of the diagnosis list was made for single images, not for videos.</sub>
+
 ### Live scan
 
 Replays a brain MRI slice by slice, on patients the model never saw. The timeline fills up as the model reads:
@@ -291,6 +307,7 @@ medical-visual-prompt-tuning/
 │   ├── error_analysis.py     ✅ confusion matrices, per-class scores, most confident mistakes
 │   └── prompt_analysis.py    ✅ prompt norms per block, task similarity, [CLS] attention on prompts
 ├── app/
+│   ├── video.py              ✅ video or camera → one steady answer
 │   ├── scan.py               ✅ MRI slice by slice, hidden sequences, left/right difference
 │   ├── predictor.py          ✅ one image → exam, possible diagnoses, heatmap, or a refusal
 │   └── demo.py               ✅ the web page (Gradio)
