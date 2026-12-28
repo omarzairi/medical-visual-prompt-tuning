@@ -166,11 +166,26 @@ and 240 MRI slices. Both medical images come from the test split, were chosen as
 diagnosis is the true label. Images: HAM10000 `ISIC_0025097` (Tschandl et al. 2018, CC BY-NC 4.0) and BraTS2020;
 screenshots show them resized, with a heatmap added.</sub>
 
-The demo needs a trained run and the `reliability.npz` written by the command above.
+### Live scan
+
+Replays a brain MRI slice by slice, on patients the model never saw. The timeline fills up as the model reads:
+bars are the tumour probability, the red line marks the slices where doctors outlined a tumour.
+
+![Live scan: the tumour probability rises on the slices outlined by the doctors](docs/assets/demo-scan.png)
+
+- **Hide a sequence** (FLAIR, T1ce, T2) to see how the answer changes when an exam is incomplete.
+- **Left/right difference** shows where one half of the brain is brighter than the other, without any model.
+- **Agreement (AUC)** compares the timeline with the outlines, slice by slice.
+
+<sub>Same preview model as above. AUC 0.96 for the patient shown, but only about 0.72 for the other test patient we
+tried: the final model still has to be measured on all test patients.</sub>
+
+The demo needs a trained run and the `reliability.npz` written by the command above. `--scans` is optional and takes
+the preprocessed BraTS2020 folder.
 
 ```bash
 pip install -r requirements-demo.txt
-python -m app.demo --run runs/h2_multi_s42           # add --share for a public link
+python -m app.demo --run runs/h2_multi_s42 --scans data/processed/brats2020   # --share for a public link
 ```
 
 ## Datasets
@@ -251,6 +266,7 @@ medical-visual-prompt-tuning/
 │   ├── error_analysis.py     ✅ confusion matrices, per-class scores, most confident mistakes
 │   └── prompt_analysis.py    ✅ prompt norms per block, task similarity, [CLS] attention on prompts
 ├── app/
+│   ├── scan.py               ✅ MRI slice by slice, hidden sequences, left/right difference
 │   ├── predictor.py          ✅ one image → exam, possible diagnoses, heatmap, or a refusal
 │   └── demo.py               ✅ the web page (Gradio)
 ├── experiments/
