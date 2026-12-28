@@ -90,11 +90,21 @@ def test_page_answers_and_refuses(run):
     from app.demo import build_page, respond
     diagnoser = Diagnoser(run[0], "cpu")
     image = Image.open(next(run[1]["ham10000"].rglob("*.jpg")))
-    message, probabilities, picture = respond(diagnoser, image, "Skin lesion", "Grad-CAM")
-    assert "Skin lesion" in message and "not a medical device" in message.lower()
-    assert len(probabilities) == 7 and picture.size == (32, 32)
+    answer, picture = respond(diagnoser, image, "Skin lesion")
+    assert "Skin lesion" in answer and answer.count('class="row') == 5 and picture.size == (32, 32)
     diagnoser.router.limits = diagnoser.router.limits * 1e-6
-    message, probabilities, picture = respond(diagnoser, image, "Automatic", "Grad-CAM")
-    assert "refused" in message.lower() and probabilities is None and picture is None
-    assert respond(diagnoser, None, "Automatic", "Grad-CAM")[1:] == (None, None)
+    answer, picture = respond(diagnoser, image, "Detect")
+    assert "Refused" in answer and 'class="row' not in answer and picture is None
+    assert respond(diagnoser, None, "Detect")[1] is None
     assert build_page(diagnoser) is not None
+
+
+def test_flag_only_marks_exceptions():
+    pytest.importorskip("gradio")
+    from app.demo import explain
+    from app.predictor import Diagnosis
+    probabilities = {"Melanoma": 0.7, "Nevus (mole)": 0.3}
+    sure = Diagnosis("ham10000", {}, probabilities, ["Melanoma"], confident=True)
+    unsure = Diagnosis("ham10000", {}, probabilities, ["Melanoma", "Nevus (mole)"])
+    assert 'class="flag"' not in explain(sure) and "row out" in explain(sure)
+    assert "Needs a doctor" in explain(unsure) and "2 diagnoses" in explain(unsure)
