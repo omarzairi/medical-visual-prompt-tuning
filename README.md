@@ -148,6 +148,18 @@ python -m experiments.reliability --run runs/h2_multi_s42 --ood <folder of other
     --data-root $(cat data/processed/data_roots.txt)
 ```
 
+### When an MRI sequence is missing
+
+Not every patient gets the same MRI sequences. We train the same model twice, on complete exams and with one or two
+of FLAIR, T1ce and T2 hidden on half of the training slices, then test both on the 7 possible sets of sequences.
+
+```bash
+python -m experiments.run_ablations --study sequences
+python -m experiments.missing_sequences --runs runs
+```
+
+Results come with the final runs.
+
 ### When the image quality drops
 
 Another scanner changes contrast, brightness, noise and sharpness. This test alters the test images in these four
@@ -285,6 +297,7 @@ medical-visual-prompt-tuning/
 ├── experiments/
 │   ├── reliability.py        ✅ routing, refusal, calibration and coverage of a trained run
 │   ├── h2_multitask_vs_single.py  ✅ multi-task vs single-task table (H2)
+│   ├── missing_sequences.py  ✅ incomplete MRI exams: with or without hidden sequences in training
 │   ├── scanner_shift.py      ✅ AUC and refusals when the image quality drops
 │   ├── xai_brats.py          ✅ BraTS heatmaps + tumour-overlap score (H3)
 │   ├── multitask_sampling.py ✅ multi-task balancing ablation: equal vs sqrt vs proportional
@@ -333,11 +346,12 @@ Each question has its configs and its analysis script. Final numbers use seeds 4
 | BraTS ablations (prompt count, shallow vs deep, few-shot) | `python -m experiments.run_ablations --study ablation` (`configs/abl_*_brats2020.yaml`) | `python -m experiments.compare_methods --runs runs` |
 | **H2** multi-task vs. single-task | `configs/h2_multitask.yaml`, `configs/h2_single_<task>.yaml` | `python -m experiments.h2_multitask_vs_single --runs runs` |
 | **H3** interpretability | `configs/full_finetune_brats2020.yaml` and a VPT-Deep run on BraTS2020 | `python -m experiments.xai_brats --runs <run> <run> --data-root <slices>` |
+| Missing MRI sequences | `python -m experiments.run_ablations --study sequences` | `python -m experiments.missing_sequences --runs runs` |
 | Can it be trusted? | an `h2_multi` run | `python -m experiments.reliability --run runs/h2_multi_s42` |
 | Where does a model fail? | any run | `python -m experiments.error_analysis runs/<run_name>` |
 
 **All of it at once, on Kaggle:** [`notebooks/04_final_runs.ipynb`](notebooks/04_final_runs.ipynb) prepares the
-data and trains the 72 runs, shared between 4 accounts. The same from a terminal:
+data and trains the 75 runs, shared between 4 accounts. The same from a terminal:
 
 ```bash
 python -m data.prepare_all --inputs <folder with the 3 raw datasets> --out data/processed
