@@ -91,11 +91,11 @@ def test_page_answers_and_refuses(run):
     diagnoser = Diagnoser(run[0], "cpu")
     image = Image.open(next(run[1]["ham10000"].rglob("*.jpg")))
     limits, diagnoser.router.limits = diagnoser.router.limits, diagnoser.router.limits * 1e6
-    answer, picture = respond(diagnoser, image, "Skin lesion")
+    answer, picture, _ = respond(diagnoser, image, "Skin lesion")
     diagnoser.router.limits = limits
     assert "Skin lesion" in answer and answer.count('class="row') == 5 and picture.size == (32, 32)
     diagnoser.router.limits = diagnoser.router.limits * 1e-6
-    answer, picture = respond(diagnoser, image, "Detect")
+    answer, picture, _ = respond(diagnoser, image, "Detect")
     assert "Refused" in answer and 'class="row' not in answer and picture is None
     assert respond(diagnoser, None, "Detect")[1] is None
     assert build_page(diagnoser) is not None
@@ -205,3 +205,24 @@ def test_video_says_which_moments_were_refused():
     results = [unknown, unknown, None, skin, skin, skin, skin]
     line = video_timeline(results, combine(results), len(results), per_second=2)
     assert "Not recognised: 0–1 s" in line and "probability of melanoma, 4 of 7 frames" in line and "1 blurry" in line
+
+
+def test_similar_cases_and_agent_tool(run):
+    pytest.importorskip("gradio")
+    from app.demo import diagnose_image, respond
+    from experiments import similar_cases
+    run_dir, roots = run[0], run[1]
+    report = similar_cases.main(["--run", str(run_dir), "--splits-dir", str(run_dir / "none"), "--max-cases", "12"])
+    assert set(report["tasks"]) == set(TASKS) and all(0 <= r["same_diagnosis"] <= 1 for r in report["tasks"].values())
+    diagnoser = Diagnoser(run_dir, "cpu")
+    image = Image.open(next(roots["ham10000"].rglob("*.jpg")))
+    diagnoser.router.limits = diagnoser.router.limits * 1e6
+    _, _, cases = respond(diagnoser, image, "Skin lesion")
+    assert 1 <= cases.count("<figure>") <= 3 and "data:image/png" in cases
+    data = diagnose_image(diagnoser, image, "Skin lesion")
+    assert data["status"] == "answer" and data["exam"] == "Skin lesion" and len(data["similar_confirmed_cases"]) >= 1
+    json.dumps(data)
+    diagnoser.router.limits = diagnoser.router.limits * 1e-12
+    assert diagnose_image(diagnoser, image, "Detect")["status"] == "refused"
+    assert respond(diagnoser, image, "Skin lesion")[1:] == (None, "")
+    (run_dir / "cases.npz").unlink()                                       # the other tests run without it

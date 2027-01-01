@@ -19,6 +19,7 @@ from torchvision import transforms
 from data.chestxray_loader import CHEST_CLASSES
 from data.common import build_transforms, get_task
 from evaluation.interpretability import attention_rollout, gradcam
+from evaluation.similar_cases import CaseIndex
 from evaluation.reliability import ImageRouter, possible_labels
 from experiments.xai_brats import load_trained_model
 
@@ -42,6 +43,7 @@ class Diagnosis:
     confident: bool = False                                        # exactly one possible diagnosis
     image: Image.Image | None = None                               # what the model saw
     heatmap: np.ndarray | None = None                              # (H, W) in [0, 1]
+    similar: list[tuple[Image.Image, str, float]] = field(default_factory=list)   # image, diagnosis, similarity
 
 
 class Diagnoser:
@@ -56,10 +58,24 @@ class Diagnoser:
             self.router = ImageRouter.from_state(state)
             self.temperature = {t: float(state[f"{t}_temperature"]) for t in self.router.tasks}
             self.thresholds = {t: state[f"{t}_thresholds"] for t in self.router.tasks}
+        self.cases: dict[str, CaseIndex] = {}
+        if (run_dir / "cases.npz").exists():                       # optional: `python -m experiments.similar_cases`
+            with np.load(run_dir / "cases.npz") as state:
+                self.cases = {t: CaseIndex.from_state(state, f"{t}_") for t in self.cfg.tasks
+                              if f"{t}_features" in state}
         data_cfg = timm.data.resolve_model_data_config(self.model.backbone)
         self.transform = build_transforms(self.cfg.image_size, data_cfg["mean"], data_cfg["std"], train=False)
         self.crop = transforms.Compose([transforms.Resize(self.cfg.image_size),
                                         transforms.CenterCrop(self.cfg.image_size)])
+
+    def _similar(self, task: str, feature: np.ndarray, k: int = 3) -> list[tuple[Image.Image, str, float]]:
+        cases, names = self.cases[task], LABELS[task]
+        found = []
+        for row, similarity in zip(*cases.search(feature, k)):
+            label = cases.labels[row]
+            name = names[label] if np.ndim(label) == 0 else ", ".join(names[i] for i in np.flatnonzero(label))
+            found.append((Image.fromarray(cases.thumbs[row]), name or "No finding", float(similarity)))
+        return found
 
     def diagnose(self, image: Image.Image, task: str | None = None, heatmap: str | None = "gradcam") -> Diagnosis:
         """`task` skips the automatic choice (and the refusal). `heatmap`: "gradcam", "rollout" or None."""
@@ -85,6 +101,8 @@ class Diagnoser:
         result.confident = not spec.multilabel and int(keep.sum()) == 1
         if heatmap is None:
             return result
+        if result.task in self.cases:
+            result.similar = self._similar(result.task, feature)
         result.heatmap = (gradcam(self.model, x[0], spec.task_id, target=int(order[0])) if heatmap == "gradcam"
                           else attention_rollout(self.model, x[0], spec.task_id).cpu()).numpy()
         return result

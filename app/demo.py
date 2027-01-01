@@ -8,6 +8,9 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import io
+import sys
 from html import escape
 from pathlib import Path
 
@@ -25,6 +28,7 @@ from app.video import combine, is_blurry, read_frames, sharpness
 EXAMS = {"chestxray14": "Chest X-ray", "brats2020": "Brain MRI", "ham10000": "Skin lesion"}
 AUTOMATIC = "Detect"
 N_ROWS = 5
+NOTE = "Research demo, not a medical device."
 FRAMES_PER_SECOND = 2                                          # frames read in a video
 VIDEO_BARS = 60                                                # width of the timeline while a video is read
 # Router score accepted when the exam is chosen by hand (1 when it is detected). In our first check, 90% of the
@@ -38,6 +42,10 @@ THEME = gr.themes.Base(primary_hue="neutral", neutral_hue="neutral", font=FONT, 
     button_primary_text_color="white")
 # Fixed heights: an answer, a refusal and the empty page take the same room, so nothing moves.
 CSS = """
+.cases {display: flex; gap: 16px; flex-wrap: wrap}
+.cases figure {margin: 0; width: 150px}
+.cases img {width: 150px; height: 150px; border-radius: 6px}
+.cases figcaption {margin-top: 6px; font-size: 14px}
 .gradio-container {width: 100% !important; max-width: 940px !important; margin: 0 auto !important}
 .frame {background: var(--background-fill-secondary) !important; border-radius: 6px !important}
 footer {display: none !important}
@@ -114,15 +122,46 @@ def overlay(result: Diagnosis) -> Image.Image:
     return Image.fromarray(((1 - strength) * image + strength * heat).astype(np.uint8))
 
 
+def similar_cases(result: Diagnosis) -> str:
+    """The most similar training images, with the diagnosis confirmed for each."""
+    if not result.similar:
+        return ""
+    figures = []
+    for picture, name, _ in result.similar:
+        data = io.BytesIO()
+        picture.save(data, "PNG")
+        source = "data:image/png;base64," + base64.b64encode(data.getvalue()).decode()
+        figures.append(f'<figure><img src="{source}" alt=""><figcaption>{escape(name)}</figcaption></figure>')
+    return f'<h3>Similar confirmed cases</h3><div class="cases">{"".join(figures)}</div>'
+
+
 def _task(exam: str) -> str | None:
     return next((t for t, name in EXAMS.items() if name == exam), None)
 
 
-def respond(diagnoser: Diagnoser, image: Image.Image | None, exam: str) -> tuple[str, Image.Image | None]:
+def respond(diagnoser: Diagnoser, image: Image.Image | None, exam: str) -> tuple:
+    """(answer, heatmap, similar cases)"""
     if image is None:
-        return _page("No image yet"), None
+        return _page("No image yet"), None, ""
     result = diagnoser.diagnose(image, _task(exam))
-    return explain(result), None if result.heatmap is None else overlay(result)
+    if result.heatmap is None or does_not_fit(result):
+        return explain(result), None, ""
+    return explain(result), overlay(result), similar_cases(result)
+
+
+def diagnose_image(diagnoser: Diagnoser, image: Image.Image | None, exam: str) -> dict:
+    """The same answer as the page, as data for another program or an AI agent."""
+    if image is None:
+        raise gr.Error("Give an image.")
+    result = diagnoser.diagnose(image, _task(exam))
+    if result.task is None or does_not_fit(result):
+        return {"status": "refused", "reason": "The image is unlike the exams the model learned from.", "note": NOTE}
+    return {"status": "answer", "exam": EXAMS[result.task], "possible_diagnoses": result.possible + result.unverified,
+            "needs_doctor": not result.confident,
+            "probabilities": {name: round(p, 3) for name, p in result.probabilities.items()},
+            "similar_confirmed_cases": [{"diagnosis": name, "similarity": round(s, 2)}
+                                        for _, name, s in result.similar],
+            "note": NOTE}
 
 
 VIEWS = ("MRI", "Doctor's outline", "Left/right difference")
@@ -198,11 +237,12 @@ def build_scan_tab(diagnoser: Diagnoser, scans: Path) -> None:
             answer = gr.HTML(_page("No scan yet", "Choose a patient and press Start scan."))
             line = gr.HTML('<div class="timeline"></div>')
     outputs = [picture, answer, line]
-    shown.change(lambda s: gr.Button(interactive=bool(s)), shown, start, show_progress="hidden")
+    shown.change(lambda s: gr.Button(interactive=bool(s)), shown, start,
+                 show_progress="hidden", api_visibility="private")
     start.click(lambda *values: (yield from play(diagnoser, scans, *values)), [patient, shown, view],
-                [position, view, start, *outputs, state], show_progress="hidden")
-    position.input(show_slice, [state, position, view], outputs, show_progress="hidden")
-    view.input(show_slice, [state, position, view], outputs, show_progress="hidden")
+                [position, view, start, *outputs, state], show_progress="hidden", api_visibility="private")
+    position.input(show_slice, [state, position, view], outputs, show_progress="hidden", api_visibility="private")
+    view.input(show_slice, [state, position, view], outputs, show_progress="hidden", api_visibility="private")
 
 
 def _moments(flags: list[bool], per_second: float) -> str:
@@ -288,7 +328,7 @@ def build_video_tab(diagnoser: Diagnoser) -> None:
             line = gr.HTML('<div class="timeline"></div>')
     for source in (video, exam):
         source.change(lambda *values: (yield from watch(diagnoser, *values)), [video, exam], [answer, line],
-                      show_progress="hidden", trigger_mode="always_last")
+                      show_progress="hidden", trigger_mode="always_last", api_visibility="private")
 
 
 def build_camera_tab(diagnoser: Diagnoser) -> None:
@@ -302,7 +342,7 @@ def build_camera_tab(diagnoser: Diagnoser) -> None:
         with gr.Column(min_width=280):
             answer = gr.HTML(_page("Camera off"))
     camera.stream(lambda *values: look(diagnoser, *values), [camera, exam, memory], [answer, memory],
-                  stream_every=1, show_progress="hidden", concurrency_limit=1)
+                  stream_every=1, show_progress="hidden", concurrency_limit=1, api_visibility="private")
 
 
 def build_image_tab(diagnoser: Diagnoser, examples: Path | None) -> None:
@@ -319,9 +359,23 @@ def build_image_tab(diagnoser: Diagnoser, examples: Path | None) -> None:
             answer = gr.HTML(_page("No image yet"))
             picture = gr.Image(show_label=False, height=260, interactive=False, buttons=[],
                                elem_classes="frame")
+    similar = gr.HTML()
     for source in (image, exam):
-        source.change(lambda *values: respond(diagnoser, *values), [image, exam], [answer, picture],
-                      show_progress="hidden")
+        source.change(lambda *values: respond(diagnoser, *values), [image, exam], [answer, picture, similar],
+                      show_progress="hidden", api_visibility="private")
+
+    def tool(image, exam):
+        """Read one chest X-ray, brain MRI slice or dermoscopic skin image with a research model. Returns the
+        possible diagnoses, or a refusal if the image is something else. Not a medical device.
+
+        Args:
+            image: The image to read.
+            exam: "Detect" to let the model find the exam, or "Chest X-ray", "Brain MRI", "Skin lesion".
+        """
+        return diagnose_image(diagnoser, image, exam)
+
+    tool.__name__ = "diagnose_image"                                       # the name agents see
+    gr.Button(visible=False).click(tool, [image, exam], gr.JSON(visible=False), api_name="diagnose_image")
 
 
 def build_page(diagnoser: Diagnoser, examples: Path | None = None, scans: Path | None = None) -> gr.Blocks:
@@ -336,7 +390,7 @@ def build_page(diagnoser: Diagnoser, examples: Path | None = None, scans: Path |
         if scans is not None:
             with gr.Tab("Live scan"):
                 build_scan_tab(diagnoser, scans)
-        gr.Markdown("Research demo, not a medical device.", elem_classes="note")
+        gr.Markdown(NOTE, elem_classes="note")
     return page
 
 
@@ -346,13 +400,16 @@ def main() -> None:
     parser.add_argument("--examples", type=Path, default=None, help="folder of images to show as examples")
     parser.add_argument("--scans", type=Path, default=None, help="preprocessed BraTS2020 folder: adds the live scan")
     parser.add_argument("--share", action="store_true", help="also create a public link")
+    parser.add_argument("--mcp", action="store_true", help="let AI agents call the model (Model Context Protocol)")
     parser.add_argument("--port", type=int, default=None)
     args = parser.parse_args()
     if args.scans and not (args.scans / "index.csv").exists():
         parser.error(f"no index.csv in {args.scans}: run `python -m data.brats_loader` first")
     allowed = [str(args.examples.resolve())] if args.examples else None
+    sys.stdout.reconfigure(errors="replace")                   # Gradio prints an emoji; some Windows consoles crash
     page = build_page(Diagnoser(args.run), args.examples, args.scans)
-    page.launch(share=args.share, server_port=args.port, theme=THEME, css=CSS, allowed_paths=allowed)
+    page.launch(share=args.share, server_port=args.port, mcp_server=args.mcp, theme=THEME, css=CSS,
+                allowed_paths=allowed)
 
 
 if __name__ == "__main__":
