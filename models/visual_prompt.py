@@ -20,6 +20,7 @@ import torch
 import torch.nn as nn
 
 from models.base import DEFAULT_NUM_CLASSES, MultiTaskModel
+from models.vit_backbone import embed, rope_with_prompts, run_block
 
 
 class VPTDeep(MultiTaskModel):
@@ -53,18 +54,16 @@ class VPTDeep(MultiTaskModel):
 
     def features(self, x: torch.Tensor, task_id: int) -> torch.Tensor:
         vit = self.backbone
-        # Same steps as timm's VisionTransformer.forward_features, with prompts added per block.
-        x = vit.patch_embed(x)
-        x = vit._pos_embed(x)          # prepends [CLS] and adds positional embeddings
-        x = vit.patch_drop(x)
-        x = vit.norm_pre(x)
-        batch = x.shape[0]
+        # Same steps as timm's forward_features, with prompts added per block after [CLS] (and the registers).
+        x, rope = embed(vit, x)
+        rope, batch, prefix = rope_with_prompts(rope, self.n_prompts), x.shape[0], vit.num_prefix_tokens
         for i, block in enumerate(vit.blocks):
             prompt = self.block_prompts(task_id, i).expand(batch, -1, -1)
-            rest = x[:, 1:] if i == 0 else x[:, 1 + self.n_prompts:]  # drop the previous block's prompts
-            x = block(torch.cat([x[:, :1], prompt, rest], dim=1))
+            rest = x[:, prefix:] if i == 0 else x[:, prefix + self.n_prompts:]  # drop the previous block's prompts
+            x = run_block(block, torch.cat([x[:, :prefix], prompt, rest], dim=1), rope)
         x = vit.norm(x)
         return x[:, 0]
+
 
 class VPTShallow(MultiTaskModel):
     """VPT-Shallow: each task's prompts are inserted once, before block 0, and carried through every block.
@@ -85,11 +84,11 @@ class VPTShallow(MultiTaskModel):
 
     def features(self, x: torch.Tensor, task_id: int) -> torch.Tensor:
         vit = self.backbone
-        x = vit.patch_embed(x)
-        x = vit._pos_embed(x)          # prepends [CLS] and adds positional embeddings
-        x = vit.patch_drop(x)
-        x = vit.norm_pre(x)
+        x, rope = embed(vit, x)
+        rope, prefix = rope_with_prompts(rope, self.n_prompts), vit.num_prefix_tokens
         prompt = self.prompts[task_id].expand(x.shape[0], -1, -1)
-        x = vit.blocks(torch.cat([x[:, :1], prompt, x[:, 1:]], dim=1))
+        x = torch.cat([x[:, :prefix], prompt, x[:, prefix:]], dim=1)
+        for block in vit.blocks:
+            x = run_block(block, x, rope)
         x = vit.norm(x)
         return x[:, 0]

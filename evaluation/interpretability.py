@@ -18,6 +18,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from timm.layers import apply_rot_embed_cat
 
 
 def _prefix_tokens(model) -> int:
@@ -36,16 +37,22 @@ def _normalise(maps: torch.Tensor) -> torch.Tensor:
     return ((flat - low) / (high - low).clamp(min=1e-8)).view_as(maps)
 
 
-def _attention_weights(attn: nn.Module, x: torch.Tensor) -> torch.Tensor:
+def _attention_weights(attn: nn.Module, x: torch.Tensor, rope: torch.Tensor | None = None) -> torch.Tensor:
     """softmax(q k^T / sqrt(d)) of a timm `Attention` for its input x, shape (B, heads, N, N).
 
     Recomputed from `attn.qkv` because timm's fused attention never materialises the matrix.
     """
     batch, n_tokens, _ = x.shape
     head_dim = getattr(attn, "head_dim", attn.qkv.out_features // 3 // attn.num_heads)
-    qkv = attn.qkv(x).reshape(batch, n_tokens, 3, attn.num_heads, head_dim).permute(2, 0, 3, 1, 4)
+    qkv = attn.qkv(x)
+    if getattr(attn, "q_bias", None) is not None:
+        qkv = qkv + torch.cat((attn.q_bias, attn.k_bias, attn.v_bias))
+    qkv = qkv.reshape(batch, n_tokens, 3, attn.num_heads, head_dim).permute(2, 0, 3, 1, 4)
     q, k, _ = qkv.unbind(0)
     q, k = attn.q_norm(q), attn.k_norm(k)
+    if rope is not None:                                        # DINOv3: rotate all tokens after the prefix
+        n, half = attn.num_prefix_tokens, getattr(attn, "rotate_half", False)
+        q, k = (torch.cat([t[:, :, :n], apply_rot_embed_cat(t[:, :, n:], rope, half=half)], dim=2) for t in (q, k))
     return ((q * attn.scale) @ k.transpose(-2, -1)).softmax(dim=-1)
 
 
@@ -62,7 +69,8 @@ def attention_rollout(model, x: torch.Tensor, task_id: int, head_fusion: str = "
     model.eval()
     captured: list[torch.Tensor] = []
     hooks = [block.attn.register_forward_pre_hook(
-        lambda module, args: captured.append(_attention_weights(module, args[0])))
+        lambda module, args, kwargs: captured.append(_attention_weights(module, args[0], kwargs.get("rope"))),
+        with_kwargs=True)
         for block in model.backbone.blocks]
     try:
         model(x, task_id)
