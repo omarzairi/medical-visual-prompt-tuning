@@ -35,10 +35,11 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 from data.common import TASKS
+from models.vit_backbone import BIOMEDCLIP, DINOV3
 from training.engine import SAMPLING_EXPONENT
 
 REPO = Path(__file__).resolve().parents[1]
-STUDIES = ("h1", "h2", "h3", "balancing", "ablation", "sequences", "all")
+STUDIES = ("h1", "h2", "h3", "balancing", "ablation", "sequences", "backbones", "all")
 DEFAULT_SEEDS = (42, 43, 44)
 PROMPT_COUNTS = (1, 5, 10, 50)
 TRAIN_FRACTIONS = (0.01, 0.1, 1.0)
@@ -113,12 +114,21 @@ def sequences_runs() -> list[Run]:
             Run("seq_dropout_brats2020", SEQUENCES_CONFIG, ("sequence_dropout=0.5",))]
 
 
+def backbones_runs() -> list[Run]:
+    """H2's multi-task VPT-Deep on three frozen ViT-B/16: ImageNet, DINOv3 (web images), BiomedCLIP (medical)."""
+    return [Run(name, H2_CONFIGS["h2_multi"], (f"backbone={backbone}",) if backbone else ())
+            for name, backbone in (("h2_multi", None), ("bb_dinov3", DINOV3), ("bb_biomedclip", BIOMEDCLIP))]
+
+
 def study_runs(study: str) -> list[Run]:
-    """The runs of one seed of a study, without the seed. "all" keeps one copy of the shared runs."""
+    """The runs of one seed of a study, without the seed. "all" keeps one copy of the shared runs.
+    "backbones" is run apart: adding it to "all" would change the parts already given to each machine."""
     if study == "all":
-        return list({r.name: r for s in STUDIES if s != "all" for r in study_runs(s)}.values())
+        return list({r.name: r for s in STUDIES if s not in ("backbones", "all")
+                     for r in study_runs(s)}.values())
     return {"h1": h1_runs, "h2": lambda: _runs(H2_CONFIGS), "h3": lambda: _runs(H3_CONFIGS),
-            "balancing": balancing_runs, "ablation": ablation_runs, "sequences": sequences_runs}[study]()
+            "balancing": balancing_runs, "ablation": ablation_runs, "sequences": sequences_runs,
+            "backbones": backbones_runs}[study]()
 
 
 def plan(study: str, seeds: Sequence[int], only: Sequence[str] = (), shard: tuple[int, int] = (1, 1)) -> list[Run]:

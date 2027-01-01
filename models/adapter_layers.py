@@ -51,6 +51,8 @@ class AdapterViT(MultiTaskModel):
         super().__init__(backbone, num_classes)
         for p in self.backbone.parameters():   # also when the caller passed a trainable backbone
             p.requires_grad = False
+        if not hasattr(backbone.blocks[0], "drop_path1") or getattr(backbone, "rope", None) is not None:
+            raise ValueError("adapter: only for backbones without rotary positions (not DINOv3)")
         dim, n_layers = backbone.embed_dim, len(backbone.blocks)
         # adapters[task][layer]; one ModuleList per task so an absent task gets no gradient at all.
         self.adapters = nn.ModuleList(
