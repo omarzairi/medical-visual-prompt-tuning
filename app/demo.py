@@ -98,8 +98,8 @@ def _not_this_exam(task: str) -> str:
 def explain(result: Diagnosis, known_exam: bool = False) -> str:
     """One title, at most one line of detail. The flag is for exceptions only: refused, or not sure."""
     if result.task is None:
-        return _page("Unknown image", "Not a chest X-ray, a brain MRI or a skin lesion. "
-                     "If it is one, choose the exam under the image.", "Refused")
+        return _page("Unknown image", "This does not look like the scans the model knows. "
+                     "If it is one, choose the exam yourself.", "Refused")
     exam, rows = EXAMS[result.task], _rows(result)
     if not known_exam and does_not_fit(result):
         return _not_this_exam(result.task)
@@ -322,13 +322,14 @@ def build_video_tab(diagnoser: Diagnoser) -> None:
     with gr.Row(equal_height=False):
         with gr.Column(min_width=280):
             video = gr.Video(show_label=False, height=300, sources=["upload"], buttons=[], elem_classes="frame")
-            link = gr.Textbox(placeholder="Or paste a link, then Enter", show_label=False, container=False)
+            link = gr.Textbox(placeholder="Or paste a link, then Enter", show_label=False, container=False, lines=1,
+                              max_lines=1)
             exam = gr.Radio([AUTOMATIC, *EXAMS.values()], value=AUTOMATIC, show_label=False, container=False,
                             elem_classes="exam")
         with gr.Column(min_width=280):
             answer = gr.HTML(_page("No video yet"))
             line = gr.HTML('<div class="timeline"></div>')
-    link.submit(video_from_link, link, video, show_progress="hidden", api_visibility="private")
+    open_link(link, video_from_link, video, answer)
     for source in (video, exam):
         source.change(lambda *values: (yield from watch(diagnoser, *values)), [video, exam], [answer, line],
                       show_progress="hidden", trigger_mode="always_last", api_visibility="private")
@@ -348,12 +349,20 @@ def build_camera_tab(diagnoser: Diagnoser) -> None:
                   stream_every=1, show_progress="hidden", concurrency_limit=1, api_visibility="private")
 
 
+def open_link(link: gr.Textbox, load, target: gr.Image | gr.Video, answer: gr.HTML) -> None:
+    """Load the pasted link into `target`. Some sites are slow: say that it is opening."""
+    hidden = {"show_progress": "hidden", "api_visibility": "private"}
+    opening = link.submit(lambda: _page("Opening the link"), None, answer, **hidden)
+    opening.then(load, link, target, **hidden).failure(lambda: _page("The link did not open"), None, answer, **hidden)
+
+
 def build_image_tab(diagnoser: Diagnoser, examples: Path | None) -> None:
     with gr.Row(equal_height=False):
         with gr.Column(min_width=280):
             image = gr.Image(type="pil", show_label=False, height=300, sources=["upload"], buttons=[],
                              elem_classes="frame")
-            link = gr.Textbox(placeholder="Or paste a link, then Enter", show_label=False, container=False)
+            link = gr.Textbox(placeholder="Or paste a link, then Enter", show_label=False, container=False, lines=1,
+                              max_lines=1)
             exam = gr.Radio([AUTOMATIC, *EXAMS.values()], value=AUTOMATIC, show_label=False, container=False,
                             elem_classes="exam")
             if examples is not None:
@@ -364,7 +373,7 @@ def build_image_tab(diagnoser: Diagnoser, examples: Path | None) -> None:
             picture = gr.Image(show_label=False, height=260, interactive=False, buttons=[],
                                elem_classes="frame")
     similar = gr.HTML()
-    link.submit(image_from_link, link, image, show_progress="hidden", api_visibility="private")
+    open_link(link, image_from_link, image, answer)
     for source in (image, exam):
         source.change(lambda *values: respond(diagnoser, *values), [image, exam], [answer, picture, similar],
                       show_progress="hidden", api_visibility="private")
