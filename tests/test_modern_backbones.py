@@ -1,7 +1,10 @@
+import json
+
 import pytest
 import torch
 
 from evaluation.interpretability import attention_rollout, gradcam
+from experiments.backbones import to_markdown
 from experiments.run_ablations import plan, study_runs
 from models import build_model
 from models.vit_backbone import load_backbone
@@ -62,3 +65,13 @@ def test_backbone_study_changes_only_the_backbone_and_stays_out_of_all():
     assert [r.name for r in runs] == ["h2_multi_s42", "bb_dinov3_s42", "bb_biomedclip_s42"]
     assert len({r.config for r in runs}) == 1
     assert not any(r.name.startswith("bb_") for r in study_runs("all"))
+
+
+def test_table_compares_the_encoders(tmp_path):
+    for name, seed, value in (("h2_multi_s42", 42, .7), ("h2_multi_s43", 43, .8), ("bb_dinov3_s42", 42, .9)):
+        (tmp_path / name).mkdir()
+        metrics = {"ham10000": {"balanced_accuracy": value, "macro_f1": value, "macro_auroc": value, "auroc": value}}
+        (tmp_path / name / "results.json").write_text(json.dumps({"config": {"seed": seed}, "test_metrics": metrics}))
+    table = to_markdown(tmp_path)
+    assert "| ViT-B/16 (ImageNet) | 2 | 0.750 ± 0.071 |" in table and "| DINOv3 | 1 | 0.900 |" in table
+    assert "BiomedCLIP" not in table
