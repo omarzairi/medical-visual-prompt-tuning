@@ -219,6 +219,8 @@ and 240 MRI slices. Both medical images come from the test split, were chosen as
 diagnosis is the true label. Images: HAM10000 `ISIC_0025097` (Tschandl et al. 2018, CC BY-NC 4.0) and BraTS2020;
 screenshots show them resized, with a heatmap added.</sub>
 
+You can also paste a web link to an image or a video instead of uploading a file.
+
 ### Similar confirmed cases
 
 Under the answer, the demo shows the three training images that look most like yours, from three different patients,
@@ -357,6 +359,7 @@ medical-visual-prompt-tuning/
 │   └── prompt_analysis.py    ✅ prompt norms per block, task similarity, [CLS] attention on prompts
 ├── app/
 │   ├── video.py              ✅ video or camera → one steady answer
+│   ├── links.py              ✅ open an image or a video from a web link
 │   ├── scan.py               ✅ MRI slice by slice, hidden sequences, left/right difference
 │   ├── predictor.py          ✅ one image → exam, possible diagnoses, heatmap, or a refusal
 │   └── demo.py               ✅ the web page (Gradio)

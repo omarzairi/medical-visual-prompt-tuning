@@ -20,6 +20,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import binary_erosion
 
+from app.links import image_from_link, video_from_link
 from app.predictor import Diagnoser, Diagnosis
 from app.scan import (SEQUENCES, Scan, agreement, asymmetry, hide_sequences, list_scans, load_scan,
                       tumour_probability)
@@ -321,11 +322,13 @@ def build_video_tab(diagnoser: Diagnoser) -> None:
     with gr.Row(equal_height=False):
         with gr.Column(min_width=280):
             video = gr.Video(show_label=False, height=300, sources=["upload"], buttons=[], elem_classes="frame")
+            link = gr.Textbox(placeholder="Or paste a link, then Enter", show_label=False, container=False)
             exam = gr.Radio([AUTOMATIC, *EXAMS.values()], value=AUTOMATIC, show_label=False, container=False,
                             elem_classes="exam")
         with gr.Column(min_width=280):
             answer = gr.HTML(_page("No video yet"))
             line = gr.HTML('<div class="timeline"></div>')
+    link.submit(video_from_link, link, video, show_progress="hidden", api_visibility="private")
     for source in (video, exam):
         source.change(lambda *values: (yield from watch(diagnoser, *values)), [video, exam], [answer, line],
                       show_progress="hidden", trigger_mode="always_last", api_visibility="private")
@@ -350,6 +353,7 @@ def build_image_tab(diagnoser: Diagnoser, examples: Path | None) -> None:
         with gr.Column(min_width=280):
             image = gr.Image(type="pil", show_label=False, height=300, sources=["upload"], buttons=[],
                              elem_classes="frame")
+            link = gr.Textbox(placeholder="Or paste a link, then Enter", show_label=False, container=False)
             exam = gr.Radio([AUTOMATIC, *EXAMS.values()], value=AUTOMATIC, show_label=False, container=False,
                             elem_classes="exam")
             if examples is not None:
@@ -360,6 +364,7 @@ def build_image_tab(diagnoser: Diagnoser, examples: Path | None) -> None:
             picture = gr.Image(show_label=False, height=260, interactive=False, buttons=[],
                                elem_classes="frame")
     similar = gr.HTML()
+    link.submit(image_from_link, link, image, show_progress="hidden", api_visibility="private")
     for source in (image, exam):
         source.change(lambda *values: respond(diagnoser, *values), [image, exam], [answer, picture, similar],
                       show_progress="hidden", api_visibility="private")
