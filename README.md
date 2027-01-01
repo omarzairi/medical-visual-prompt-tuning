@@ -102,6 +102,34 @@ All four share the same backbone, data, heads, training loop and metrics, so the
 Metrics per task: accuracy, balanced accuracy, macro-F1, AUC-ROC — plus trainable parameters,
 training time and peak GPU memory.
 
+### Newer foundation models
+
+Everything above uses a ViT-B/16 trained on ImageNet. Two newer encoders of the same size can take its place, with the
+same prompts and the same images:
+
+| Encoder | Learned from | Licence |
+|---|---|---|
+| ViT-B/16 (default) | ImageNet-21k photos with labels | Apache-2.0 |
+| [DINOv3](https://arxiv.org/abs/2508.10104) | 1.7 billion web images, no labels | DINOv3 licence |
+| [BiomedCLIP](https://arxiv.org/abs/2303.00915) | 15 million figures and captions from medical articles | MIT |
+
+DINOv3 gives each patch its position by rotating it. Our prompts get no rotation; otherwise they would take the
+positions of the first patches (checked in `tests/test_modern_backbones.py`).
+
+```bash
+python -m experiments.run_ablations --study backbones      # not part of --study all
+```
+
+First check, **not a result**: frozen features and a linear classifier, trained on 280 skin images and tested on 143.
+
+| Encoder | Balanced accuracy | AUC |
+|---|---|---|
+| ViT-B/16 | 0.71 | 0.93 |
+| DINOv3 | 0.67 | 0.92 |
+| BiomedCLIP | 0.69 | 0.92 |
+
+The differences are too small for 143 images to say which is best. The full study will tell.
+
 ## Knowing when it does not know
 
 A classifier always answers, even for a photo of a cat. A medical one should not. After training, and without
@@ -190,6 +218,27 @@ when the model is not sure or refuses.
 and 240 MRI slices. Both medical images come from the test split, were chosen as clear examples, and the first
 diagnosis is the true label. Images: HAM10000 `ISIC_0025097` (Tschandl et al. 2018, CC BY-NC 4.0) and BraTS2020;
 screenshots show them resized, with a heatmap added.</sub>
+
+### Similar confirmed cases
+
+Under the answer, the demo shows the three training images that look most like yours, from three different patients,
+with their confirmed diagnosis. A doctor can compare them by eye. Build the search first:
+
+```bash
+python -m experiments.similar_cases --run runs/h2_multi_s42
+```
+
+It also measures how often those cases share the diagnosis of the test image, next to cases picked at random.
+`cases.npz` contains dataset images: keep it on your machine.
+
+### For AI agents
+
+With `--mcp`, an AI assistant can call the model as a tool ([Model Context Protocol](https://modelcontextprotocol.io)).
+It sends an image and gets the possible diagnoses, the similar cases, or a refusal.
+
+```bash
+python -m app.demo --run runs/h2_multi_s42 --mcp       # http://127.0.0.1:7860/gradio_api/mcp/
+```
 
 ### Video and camera
 
@@ -315,6 +364,8 @@ medical-visual-prompt-tuning/
 │   ├── reliability.py        ✅ routing, refusal, calibration and coverage of a trained run
 │   ├── h2_multitask_vs_single.py  ✅ multi-task vs single-task table (H2)
 │   ├── missing_sequences.py  ✅ incomplete MRI exams: with or without hidden sequences in training
+│   ├── similar_cases.py      ✅ similar confirmed cases: build the search, measure it
+│   ├── backbones.py          ✅ DINOv3 and BiomedCLIP against the default encoder
 │   ├── scanner_shift.py      ✅ AUC and refusals when the image quality drops
 │   ├── xai_brats.py          ✅ BraTS heatmaps + tumour-overlap score (H3)
 │   ├── multitask_sampling.py ✅ multi-task balancing ablation: equal vs sqrt vs proportional
@@ -363,6 +414,7 @@ Each question has its configs and its analysis script. Final numbers use seeds 4
 | BraTS ablations (prompt count, shallow vs deep, few-shot) | `python -m experiments.run_ablations --study ablation` (`configs/abl_*_brats2020.yaml`) | `python -m experiments.compare_methods --runs runs` |
 | **H2** multi-task vs. single-task | `configs/h2_multitask.yaml`, `configs/h2_single_<task>.yaml` | `python -m experiments.h2_multitask_vs_single --runs runs` |
 | **H3** interpretability | `configs/full_finetune_brats2020.yaml` and a VPT-Deep run on BraTS2020 | `python -m experiments.xai_brats --runs <run> <run> --data-root <slices>` |
+| Newer foundation models | `python -m experiments.run_ablations --study backbones` | `python -m experiments.backbones --runs runs` |
 | Missing MRI sequences | `python -m experiments.run_ablations --study sequences` | `python -m experiments.missing_sequences --runs runs` |
 | Can it be trusted? | an `h2_multi` run | `python -m experiments.reliability --run runs/h2_multi_s42` |
 | Where does a model fail? | any run | `python -m experiments.error_analysis runs/<run_name>` |
